@@ -363,8 +363,24 @@ diagnosis is the same whichever source plays the signal, so results are comparab
 
 A Windows PC with the DAC on USB (or a USB→S/PDIF interface in front of it), the DAC's L/R
 outputs into the UPL's analyzer inputs 1 and 2, **nothing else connected to the DAC's outputs**,
-and the UPL on remote (`probe` answers, see [Setup](#setup)):
+and the UPL on remote (`probe` answers, see [Setup](#setup)).
 
+**Easiest: the interactive one-shot.** It finds the control ports (serial *and* GPIB), asks which
+one the UPL is on and confirms with `*IDN?`, lists the WASAPI output devices, probes which sample
+rates the chosen one accepts (the Apple USB-C dongle takes only 44.1 and 48 kHz), asks whether the
+DAC has a volume control (if so it runs the guided level step toward 2 V — press Enter when you
+reach it or the maximum), then runs `dac_test.py --source pc` for you (with `--aes17`, the
+ASR-comparable 20 kHz bandwidth):
+
+```bash
+python measurements/dac_oneshot.py                 # full guided run
+python measurements/dac_oneshot.py --probe-only    # just list ports / devices / supported rates
+```
+Verified live 2026‑09‑27: the port/device/rate discovery and the WASAPI-only listing work (it
+correctly found the Apple adapter as 44.1/48 kHz only). See the ground-loop warning below before
+trusting any USB-DAC number.
+
+Or drive `dac_test.py` yourself:
 ```bash
 python measurements/upacd_test.py devices
 ```
@@ -411,6 +427,35 @@ samples with dither off, so it reaches the DAC bit-exact. For that to hold:
 - the level at 0 dBFS depends on the device's own volume: exclusive mode skips the Windows mixer, but
   the codec's volume control can still act. Set it to 100 % before measuring. (The laptop's headphone
   output gave only ~85 mV at 0 dBFS with its volume turned down, and 1.54 V at 100 %.)
+
+**Comparing with Audio Science Review (ASR).** Several things have to match or the numbers won't line
+up (an Apple USB-C dongle is the worked example):
+- **Break the ground path first — the big one for a USB dongle.** A 3.5 mm dongle is single-ended and
+  powered from the laptop; the UPL is mains-earthed. Its audio cable ties the dongle's ground to the
+  earthed UPL chassis, and the UPL's 50/60 Hz then rides on the dongle's ground reference and
+  **frequency-modulates the dongle's clock**. On the tone that shows as a sideband series at ±mains
+  spacing around the carrier (a live Apple-dongle run read THD+N ≈ −14 dB from this alone, while the
+  dongle sounded perfectly clean on headphones and ASR measures it clean). It is *not* additive hum,
+  so digital silence stays quiet and neither a 20 kHz filter, input impedance, nor `INP:LOW`
+  FLO/GRO touches it — the tell is `check` saying `lock: NO` with an unstable frequency counter, and
+  an `fft` showing sidebands at carrier ± n·(50 or 60) Hz. Fix it in hardware: a ground-loop isolator
+  / line transformer in the 3.5 mm line, or otherwise stop the dongle's ground following the UPL's
+  mains (keep the audio lead short and away from the UPL, or host the dongle off something not tied
+  to the UPL's earth). Isolating the *control* link (a USB isolator on the GPIB/serial adapter) does
+  **not** help — the coupling is on the audio side.
+- **Volume at 100 %.** ASR states plainly that Windows volume applies *even in WASAPI exclusive
+  mode*. At a low setting SINAD and dynamic range read ~20 dB worse. ASR measures dongles at maximum
+  volume; do the same, and turn off any "enhancements".
+- **Measurement bandwidth.** ASR applies an AES17 20 kHz brickwall for THD+N. A sigma-delta DAC
+  (the dongle's CS42L42, most USB DACs) shapes its quantisation noise up above 20 kHz; the A22
+  analyzer passes that to ~22 kHz and inflates THD+N, so SINAD reads several dB low. Pass **`--aes17`**
+  (the one-shot does by default) to route a 20 kHz low-pass into the THD+N/SINAD sweeps.
+- **The analyzer's own floor.** The UPL's THD+N floor is ~−104 dB, only a few dB below the dongle's
+  ~100 dB SINAD, so the reading is partly the UPL, not the DAC, and comes out a couple of dB low. An
+  APx555's floor is ~20 dB lower; this gap can't be closed — treat any SINAD near 100 dB as
+  "≥ ~100 dB, analyzer-limited". **Output impedance** is the other thing not to trust here: the
+  dongle's ~0.9 Ω is far below what the 200 kΩ-vs-600 Ω `zout` method can resolve (that needs a low
+  load resistor ASR uses and this rig doesn't).
 
 What it can't do: the UPL's analyzer can't track a PC's generator, so selective measurements use a
 bandpass the script moves to each tone (same results, set differently). `jitter`, `interface` and
@@ -585,6 +630,7 @@ python measurements/dac_test.py --port COM7 --source pc --device N --fs 44100,96
 | `--shared` | | `--source pc`: allow Windows shared mode (resampled, results suspect) |
 | `--fs` | `44100,48000,88200,96000` | comma-separated sample rates to test at. `--source upl` accepts only these four; with `--source pc`, any rate the device takes |
 | `--bits` | 24 | word length sent to the DAC (`OUTP:AUD`) |
+| `--aes17` | | route a 20 kHz low-pass into the THD+N/SINAD sweeps (ASR's AES17 bandwidth); needed to compare a sigma-delta DAC with ASR, else its ultrasonic noise inflates THD+N |
 | `--settle` | 0.3 s | wait after each generator change (use ~0.5–0.6 with `--source pc`) |
 | `--relock` | 2.0 s | wait for the DAC to relock after a rate change |
 | `--ground` | | `INP:LOW GRO` instead of `FLOat` |

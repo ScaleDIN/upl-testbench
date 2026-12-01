@@ -550,6 +550,23 @@ class Rig:
                      f"the analyzer won't go higher)")
             self.sel_fmax = fc
 
+    def lp20k(self, on):
+        """Route (on) or remove (off) a 20 kHz brickwall-ish user low-pass, matching
+        ASR's AES17 measurement bandwidth. For a sigma-delta DAC whose noise shaping
+        rises steeply above 20 kHz (the Apple USB-C dongle, most modern USB DACs), the
+        A22 analyzer alone passes that ultrasonic noise to ~22 kHz and inflates THD+N,
+        so SINAD reads several dB worse than ASR's. Working order from CLAUDE.md
+        (filter_test.py, live 2026-09-24): define the user filter, then assign it to a
+        filter slot to engage it. Keep the cutoff <= 20 kHz -- a 22 kHz LP is accepted
+        when defined but rejected when routed on A22. Call only with a function that
+        accepts filters (THDN/RMS; THD/RMSS/POL reject SENS:FILT OFF)."""
+        if on:
+            for c in ("SENS:FILT OFF", "SENS:UFIL1:LPAS ON", "SENS:UFIL1:PASS 20000 HZ",
+                      "SENS:FILT1:UFIL1 ON"):
+                self.setc(c)
+        else:
+            self.setc("SENS:FILT OFF")
+
     def selective(self, band):
         """RMSS whose bandpass follows the test tone: GENTrack for the UPL's own
         generator, FIXed + SENS:FREQ per tone for an external (PC) source."""
@@ -1176,12 +1193,16 @@ def t_thdn(rig, a, fs, ctx):
         # low levels don't restore it; live 2026-09-24/25 on the M51, whose 0 dBFS clips).
         for fn in ("THDN", "THD"):
             rig.func(fn)
+            if a.aes17 and fn == "THDN":         # ASR-comparable bandwidth (switching to THD drops it)
+                rig.lp20k(True)
             for fa, (v1, u1), (v2, u2) in rig.sweep(geomspace(20, min(20000, 0.45 * fs), 16),
                                                     a.freq_level):
                 rows.append((fs, analyzer, "freq", round(fa, 1), fn, ratio_db(v1, u1), ratio_db(v2, u2)))
         # vs level @ 997 Hz; THD (unaffected by the notch gain) first, THD+N's 0 dBFS last
         for fn in ("THD", "THDN"):
             rig.func(fn)
+            if a.aes17 and fn == "THDN":
+                rig.lp20k(True)
             for L in a.levels:
                 rig.tone(997, L)
                 time.sleep(a.settle)
@@ -1203,6 +1224,8 @@ def t_thdn(rig, a, fs, ctx):
                     + ("  <- at/near the UPL's own floor" if at_0 is not None and at_0 < -100 else ""))
     # dynamic range (AES17): THD+N at -60 dBFS, A-weighted, + 60 dB
     rig.configure(fs, "A22")
+    if a.aes17:
+        rig.lp20k(False)                         # DR wants A-weighting alone, not the flat 20 kHz LP
     rig.func("THDN")                             # function first: the previous one (THD) takes
     rig.setc("SENS:FILT1:AWE ON")                # no weighting filter -> -200 (live 2026-09-24)
     rig.tone(997, -60.0)
@@ -2183,6 +2206,11 @@ def main():
     p.add_argument("--fs", default="44100,48000,88200,96000",
                    help="comma-separated sample rates; --source upl supports 44100,48000,88200,96000")
     p.add_argument("--bits", type=int, default=24, help="word length sent to the DAC (OUTP:AUD)")
+    p.add_argument("--aes17", action="store_true",
+                   help="route a 20 kHz brickwall-ish low-pass into the THD+N/SINAD sweeps, matching "
+                        "ASR's AES17 measurement bandwidth. Needed to compare a sigma-delta DAC (e.g. "
+                        "the Apple USB-C dongle) with ASR: without it the A22 analyzer passes the DAC's "
+                        "rising ultrasonic noise to ~22 kHz and SINAD reads several dB low")
     p.add_argument("--ground", action="store_true", help="INP:LOW GRO instead of FLOat")
     p.add_argument("--settle", type=float, default=0.3, help="seconds after each generator change")
     p.add_argument("--relock", type=float, default=2.0, help="seconds to let the DAC relock")

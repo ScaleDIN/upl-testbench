@@ -89,6 +89,71 @@ turn off "enhancements" before `fr`/`thdn`, or the noise figures will be ~20 dB 
 Results: `results/dac/dac_20260925-233747/`. `upacd_test.py` also uses exclusive WASAPI but not the
 same callback stream; not checked.
 
+## Apple USB‑C dongle, first live `--source pc` — signal smeared, NOT hum (2026‑09‑27)
+
+Long live debug of the **Apple USB‑C to 3.5 mm adapter** (WASAPI device 11, **44.1/48 k only**, laptop on
+battery the whole session, GPIB with a USB isolator on the 82357B). Ended up **isolating the fault to the
+dongle's own output path in this USB setup** — analyzer, PC playback and grounding all cleared. What was
+proven, in order:
+- **PC output bit-exact:** xrun test = **0 underruns** at 20/60/110/210 ms latency. Not PortAudio.
+- **Analyzer perfect this session:** internal-generator loopback (`INP:TYPE GEN2`) THD+N **−106.3 dB**.
+- **No hum / no ground loop.** Digital-silence floor ≈ **0.1 µV** (would show 50/100 Hz lines at mV if a
+  loop existed). **My first-pass "60/120/180 Hz hum at −33 dBc" was wrong** — it was `analyze_spectrum`'s
+  coarse ±11.7 Hz hum-buckets (FFT res 5.86 Hz) sampling a raised *broadband* carpet, not real mains
+  lines. Reading exact bins 20–320 Hz showed a flat ~−33 dBc carpet at scattered frequencies, present
+  only with a tone, gone in silence. The user's mains is **50 Hz** anyway, so a 60 Hz series was never
+  theirs. So the isolator-on-GPIB / battery / `INP:LOW` avenues were all chasing a non-existent hum.
+- **The real fault: the tone is smeared.** With a 997 Hz tone, broadband RMS 0.66 V vs **selective @997
+  only 0.46 V** — ~half the energy is not the tone. Zoom FFT: peak correctly at 997.0 Hz but energy
+  spread across ~2 kHz. **THD+N −12 to −15 dB (~20 %)**, unchanged by a 20 kHz LP (not ultrasonic),
+  symmetric L/R. Frequency counter wildly unstable (405–671 Hz for a 997 Hz tone) and pitch ~0.29 % fast
+  (999.9 Hz) → clock/jitter instability, the signature of the dongle's **adaptive USB clocking** wandering
+  in this PC's USB environment. **Reproduced with a dead-simple float32 sine** played by a standalone
+  stream (no dac_test code), so it is not the script.
+**ROOT CAUSE (waveform capture, decisive):** captured the analog output with the WAVEFORM function on
+A100 (307.2 kHz, 20 ms, 6145 samples) and FFT'd it in numpy — independent of the UPL's notch/counter.
+THD+N −13.6 dB confirmed in the raw waveform, and the non-fundamental energy is a **sideband series at
+exactly ±50 Hz spacing** around the 998 Hz carrier (848/1148/798/1198/748/1248… = 998 ± n·50). The
+user's mains is 50 Hz. So the tone is **frequency-modulated at 50 Hz (mains) with large deviation** —
+mains **clock jitter injected into the dongle**, not additive hum. Explains everything: multiplicative
+(→ silence clean, aes17/load irrelevant), large deviation (→ counter warbling 405–671 Hz), and audible-
+tolerable on headphones (small FM ≪ 20 % additive noise). ASR's setup doesn't inject it.
+Ruled out along the way: analyzer (−106 dB loopback), PC (bit-exact, 0 xruns, reproduces with a
+dead-simple float32 sine), ground-loop hum (silence 0.1 µV), ultrasonic aliasing (A100 shows 30–100 kHz
+at −70 dBc), and load (200 kΩ ≡ 600 Ω). The GPIB isolator didn't help because the coupling is on the
+**audio side** — the 3.5 mm cable ties the dongle's ground to the mains-earthed UPL chassis, so the
+dongle's clock reference swings at 50 Hz. **Fix = isolate the AUDIO path** (audio ground-loop isolator /
+line transformer in the 3.5 mm line), or otherwise stop the dongle's ground following the UPL's 50 Hz
+(short/re-routed cable away from the UPL transformer, or feed the dongle from a source not tied to the
+UPL's earth). USB-isolating the dongle *may* help only if it also breaks that ground tie. `check`'s
+`lock: NO` correctly flagged the bad signal. All diagnostics were scratch scripts (not kept).
+
+## ASR correlation + one-shot front-end (2026‑09‑27) — not yet run live
+
+User ran `dac_test.py` on an **Apple USB‑C to 3.5 mm adapter** and couldn't reconcile it with ASR's
+review of it (thread 5541; page saved to `~/Downloads/asr/asr.pdf`, the numbers themselves are in
+image graphs, not the text). Reasons the two won't line up, and what changed:
+- **Windows volume applies even in WASAPI exclusive mode.** ASR says this outright in the review, and
+  it's the ROG14 lesson again: at a low setting SINAD/DR read ~20 dB low. Must be 100 %.
+- **AES17 20 kHz bandwidth.** ASR brickwalls at 20 kHz; the dongle's CS42L42 shapes noise above
+  20 kHz, which A22 (~22 kHz) passes and inflates THD+N. **New `--aes17`** routes a 20 kHz user LP
+  into the THD+N/SINAD level+freq sweeps only (dropped before the A-weighted DR block). Uses the
+  `filter_test.py` working order (`SENS:FILT OFF` → `SENS:UFIL1:LPAS ON` → `SENS:UFIL1:PASS 20000 HZ`
+  → `SENS:FILT1:UFIL1 ON`); cutoff kept ≤ 20 kHz (22 k is rejected when routed on A22). `Rig.lp20k()`.
+  Offline-verified the emitted sequence; **not run live.**
+- **UPL floor ~−104 dB** vs the dongle's ~100 dB SINAD → the reading is analyzer-limited and a couple
+  of dB low; an APx555 is ~20 dB quieter and that gap can't be closed here. **Zout** (0.9 Ω on ASR)
+  is also unresolvable by the 200 kΩ-vs-600 Ω method — needs a low load resistor this rig lacks.
+
+**New `measurements/dac_oneshot.py`** — interactive front-end for `dac_test.py --source pc`: lists
+serial + GPIB control ports (collapses VISA's 30 phantom GPIB addresses to one "enter address, default
+20" entry — the wrong-remote-mode symptom), confirms the UPL with `*IDN?`, lists WASAPI-only outputs,
+probes accepted rates with `sd.check_output_settings` (**confirmed live offline: the Apple adapter
+device 11 takes only 44.1/48 k**, the Realtek device 10 all six), reminds about volume/enhancements,
+then subprocesses `dac_test.py … --aes17 <test>`. `--probe-only` lists everything and exits (no UPL
+needed). The rate probe uses `check_output_settings`, which catches a refused rate but NOT the
+callback-open quirk `dac_test.py` already works around at 44.1/88.2 k.
+
 ### Full `all` on the ROG14 headphone out, volume 100 % (2026‑09‑25, 23:41)
 
 `--source pc --device 10 --settle 0.6 --set-level --target 2 --label rog14 all`, GPIB, ~27 min,
