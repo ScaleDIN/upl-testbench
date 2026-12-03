@@ -36,5 +36,9 @@ def audio(timeout=20):
     return _run(["audio"], timeout)
 
 
+def audio_in(timeout=20):
+    return _run(["audioin"], timeout)
+
+
 def rates(device, timeout=30):
     return _run(["rates", str(device)], timeout)

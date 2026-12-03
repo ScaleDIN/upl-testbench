@@ -31,6 +31,15 @@ def main():
                    "gpib": list(d.list_gpib_resources())}
         elif what == "audio":
             out = {"outputs": [list(x) for x in d.list_wasapi_outputs()]}
+        elif what == "audioin":
+            import sounddevice as sd
+            ins = []
+            for i, dev in enumerate(sd.query_devices()):
+                if dev["max_input_channels"] <= 0:
+                    continue
+                if "WASAPI" in sd.query_hostapis(dev["hostapi"])["name"]:
+                    ins.append([i, dev["name"].strip(), dev["default_samplerate"]])
+            out = {"inputs": ins}
         elif what == "rates":
             out = {"rates": list(d.supported_rates(int(sys.argv[2])))}
     except Exception as e:

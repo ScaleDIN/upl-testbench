@@ -57,10 +57,11 @@
       });
       body.appendChild(wrap);
       nextBtn(body, () => { const s = [...body.querySelectorAll('input:checked')].map((i) => +i.value); if (!s.length) return msg('pick at least one'); answer(q.id, s); });
-    } else if (q.type === 'device') {
-      const sel = document.createElement('select'); sel.innerHTML = '<option value="">(scanning outputs…)</option>';
-      body.appendChild(sel); fillAudio(sel);
-      nextBtn(body, () => { if (!sel.value) return msg('pick the DAC output'); answer(q.id, sel.value); });
+    } else if (q.type === 'device' || q.type === 'device_in') {
+      const isIn = q.type === 'device_in';
+      const sel = document.createElement('select'); sel.innerHTML = '<option value="">(scanning…)</option>';
+      body.appendChild(sel); fillAudio(sel, isIn);
+      nextBtn(body, () => { if (!sel.value) return msg(isIn ? 'pick the ADC input' : 'pick the DAC output'); answer(q.id, sel.value); });
     } else {
       const inp = document.createElement('input'); if (q.type === 'number') { inp.type = 'number'; inp.step = 'any'; }
       inp.value = q.default || ''; inp.style.maxWidth = '12em'; body.appendChild(inp);
@@ -70,11 +71,19 @@
   function nextBtn(body, fn) { const n = document.createElement('button'); n.textContent = 'Next'; n.style.marginLeft = '8px'; n.onclick = fn; body.appendChild(n); }
   function msg(t) { if ($('gmsg')) $('gmsg').textContent = t; }
 
-  async function fillAudio(sel) {
-    if (!AUDIO) { try { AUDIO = (await K.getJSON('/api/audio', 22000)).outputs || []; } catch (e) { AUDIO = []; } }
-    sel.innerHTML = '<option value="">(pick the DAC output)</option>'
-      + AUDIO.map(([i, n]) => '<option value="' + i + '">' + K.esc(i + ' — ' + n) + '</option>').join('');
-    if (!AUDIO.length) sel.innerHTML += '<option value="" disabled>no WASAPI outputs found</option>';
+  let AUDIO_IN = null;
+  async function fillAudio(sel, isIn) {
+    let list;
+    if (isIn) {
+      if (!AUDIO_IN) { try { AUDIO_IN = (await K.getJSON('/api/audio-in', 22000)).inputs || []; } catch (e) { AUDIO_IN = []; } }
+      list = AUDIO_IN;
+    } else {
+      if (!AUDIO) { try { AUDIO = (await K.getJSON('/api/audio', 22000)).outputs || []; } catch (e) { AUDIO = []; } }
+      list = AUDIO;
+    }
+    sel.innerHTML = '<option value="">(pick the ' + (isIn ? 'ADC input' : 'DAC output') + ')</option>'
+      + list.map(([i, n]) => '<option value="' + i + '">' + K.esc(i + ' — ' + n) + '</option>').join('');
+    if (!list.length) sel.innerHTML += '<option value="" disabled>no WASAPI ' + (isIn ? 'inputs' : 'outputs') + ' found</option>';
   }
 
   function renderInfo(r) {

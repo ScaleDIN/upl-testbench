@@ -56,11 +56,15 @@ MEAS = {
         ("xtalk", "Stereo separation (crosstalk)", ""),
         ("all", "Everything (full suite)", ""),
     ],
+    "ad": [
+        ("check", "Quick check", "level, L/R balance, frequency — ~1 min"),
+        ("fr", "Frequency response", ""),
+        ("thdn", "THD+N (vs frequency)", ""),
+        ("noise", "Noise floor / dynamic range", ""),
+        ("xtalk", "Stereo separation (crosstalk)", ""),
+        ("all", "Everything (full suite)", ""),
+    ],
 }
-
-AD_NOTE = ("There's no analog→digital (ADC) test yet — it needs the PC to record from the "
-           "device while the UPL generates the signal. I can build one. For a USB codec like the "
-           "UCA202 you can test its DAC output now with the Digital→Analog path.")
 
 
 def _q(id, title, help, type, options=None, default=None):
@@ -81,7 +85,20 @@ def nxt(answers):
     d = a["domain"]
 
     if d == "ad":
-        return {"info": AD_NOTE, "offer": "build-adc"}
+        if "device" not in a:
+            return _q("device_in", "Which PC input is the ADC?",
+                      "The device's recording input (WASAPI). The UPL drives its analog input.",
+                      "device_in")
+        if "rates" not in a:
+            return _q("rates", "Which sample rates?", "The UCA202 does 44.1 and 48 kHz only.",
+                      "rates", RATES, [44100, 48000])
+        if "bits" not in a:
+            return _q("bits", "Record bit depth?", "", "choice", [
+                {"value": "16", "label": "16-bit", "hint": "basic USB codecs like the UCA202"},
+                {"value": "24", "label": "24-bit", "hint": "most interfaces"}], "24")
+        if "measurement" not in a:
+            return _meas_q("ad")
+        return _plan_ad(a)
 
     if d == "da":
         if "dac_conn" not in a:
@@ -168,6 +185,18 @@ def _plan_aa(a):
                ("RCA/BNC" if a.get("conn") == "rca" else "XLR", args["vin"], _mlabel("aa", sub)))
     return _plan("measurements/analog_test.py", sub, args, summary, "analog",
                  wiring="Wire the UPL generator to the DUT input, and the DUT output to the UPL analyzer input.")
+
+
+def _plan_ad(a):
+    args = {"device": str(a["device"])}
+    rates = a.get("rates") or [44100, 48000]
+    args["fs"] = ",".join(str(int(r)) for r in rates)
+    args["bits"] = str(a["bits"])
+    sub = a["measurement"]
+    summary = ("Test an ADC on input #%s: %s, at %s Hz, %s-bit." %
+               (a["device"], _mlabel("ad", sub), args["fs"], args["bits"]))
+    return _plan("measurements/adc_test.py", sub, args, summary, "adc",
+                 wiring="Wire the UPL generator output to the device's analog input (XLR→RCA adapters for an RCA input like the UCA202's).")
 
 
 def _plan_dd(a):

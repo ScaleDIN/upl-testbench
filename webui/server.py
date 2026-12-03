@@ -52,6 +52,7 @@ except Exception:
 CATALOG = [
     # id (relative path),                 title,                         group
     ("measurements/dac_test.py",          "DAC test (B29 / USB)",        "Measurements"),
+    ("measurements/adc_test.py",          "ADC test (USB input)",        "Measurements"),
     ("measurements/analog_test.py",       "Analog DUT test",             "Measurements"),
     ("measurements/filter_test.py",       "Filter / bandwidth",          "Measurements"),
     ("measurements/upacd_test.py",        "UPA-CD disc tests",           "Measurements"),
@@ -388,6 +389,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, devices.ports()); return
         if path == "/api/audio":
             self._send(200, devices.audio()); return
+        if path == "/api/audio-in":
+            self._send(200, devices.audio_in()); return
         if path == "/api/run/status":
             self._send(200, RUNNER.snapshot()); return
         if path == "/api/run/stream":
