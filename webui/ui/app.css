@@ -63,6 +63,16 @@
 .modal .sheet .fld input,.modal .sheet .fld select,.modal .sheet .fld textarea{max-width:none;width:100%}
 .modal .sheet textarea{font:13px/1.45 ui-monospace,monospace;resize:vertical}
 .modal .seg{max-width:260px}
+/* guided setup: full-width option buttons, rate checkboxes */
+#gbody h3{margin:4px 0 6px}
+.gopt{display:block;width:100%;text-align:left;background:var(--bg);color:var(--fg);border:1px solid var(--line);
+  border-radius:8px;padding:10px 12px;margin:6px 0;cursor:pointer;font:inherit}
+.gopt:hover{border-color:var(--acc);background:var(--sel)}
+.gopt b{font-weight:600}
+.grates{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0}
+.grates label{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.grates input{width:auto;margin:0}
+#gbody .sheet,#gbody pre.gen{max-height:40vh;overflow:auto}
 .wz{display:flex;gap:14px;align-items:flex-start}
 .wz .palette{flex:0 0 220px}
 .wz .steps{flex:1;min-width:0}

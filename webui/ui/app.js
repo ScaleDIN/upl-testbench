@@ -3,6 +3,10 @@
 (function () {
   K.init({ storePrefix: 'upl-' });
   const $ = K.$;
+  // Our server reads JSON bodies; the kit's K.post sends form-urlencoded (and can't carry nested
+  // objects like args/answers), so use this JSON poster for every POST to the server.
+  const jpost = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) });
+  window.jpost = jpost;
   let TESTS = [], GROUPS = [], CUR = null, CURSUB = null, ES = null, AUDIO = null;
 
   // ---------------------------------------------------------------- connection
@@ -55,7 +59,7 @@
     $('serialopts').style.display = v.startsWith('s:') ? '' : 'none';
     const port = resolvePort();
     $('connpill') && K.pill('connpill', port ? 'set · not probed' : 'no port', '');
-    if (save && port) K.post('/api/conn', { port });
+    if (save && port) jpost('/api/conn', { port });
   }
   ['portsel', 'gpibaddr', 'portman', 'handshake'].forEach((id) => {
     const el = $(id); if (el) el.addEventListener('change', () => updateConn());
@@ -73,7 +77,7 @@
     $('probe').disabled = true; $('probest').textContent = 'probing…';
     K.pill('connpill', 'probing…', '');
     try {
-      const r = await (await K.post('/api/probe', { port })).json();
+      const r = await (await jpost('/api/probe', { port })).json();
       $('probest').textContent = r.reply || '';
       K.pill('connpill', r.ok ? 'UPL online' : 'no reply', r.ok ? 'ok' : 'bad');
     } catch (e) { $('probest').textContent = 'request failed'; K.pill('connpill', 'error', 'bad'); }
@@ -230,7 +234,7 @@
     if (missing.length) { $('goerr').textContent = 'needs: ' + missing.join(', '); return; }
     $('goerr').textContent = '';
     const body = { test: CUR.id, sub: CURSUB, args: collect(), label: $('labelf') ? $('labelf').value.trim() : '' };
-    const r = await K.post('/api/run', body);
+    const r = await jpost('/api/run', body);
     if (!r.ok) { $('goerr').textContent = (await r.json()).error || ('HTTP ' + r.status); return; }
     openRun();
   }
@@ -273,7 +277,7 @@
     });
     ES.onerror = () => { /* keep the last lines; server closes on done */ };
   }
-  $('stopbtn').onclick = () => K.post('/api/run/stop', {});
+  $('stopbtn').onclick = () => jpost('/api/run/stop', {});
 
   // resume a run already in progress (e.g. after a page reload)
   async function resume() {
@@ -302,12 +306,30 @@
 
   $('refreshruns').onclick = () => { loadTests(); loadRuns(); };
   $('wizbtn').onclick = () => { if (window.Wizard) Wizard.open(TESTS); };
+  $('guidedbtn').onclick = () => { if (window.Guided) Guided.open(); };
 
   // after the wizard saves a new test: reload the catalogue and open it
   window.reloadAfterWizard = async (id) => {
     await loadTests();
     const t = TESTS.find((x) => x.id === id);
     if (t) selectTest(t);
+  };
+
+  // launch a resolved {test, sub, args, label, title} (used by the guided builder)
+  window.startRun = async (cfg) => {
+    const r = await jpost('/api/run', { test: cfg.test, sub: cfg.sub, args: cfg.args || {}, label: cfg.label || '' });
+    if (!r.ok) { try { return (await r.json()).error || ('HTTP ' + r.status); } catch (e) { return 'HTTP ' + r.status; } }
+    CUR = { id: cfg.test, title: cfg.title || cfg.test }; CURSUB = cfg.sub || null;
+    openRun();
+    return null;
+  };
+  // open the full form for a test, pre-filling some fields (so guided -> "tweak in form" works)
+  window.openInForm = (id, sub, args) => {
+    const t = TESTS.find((x) => x.id === id); if (!t) return;
+    selectTest(t);
+    if (sub && $('subsel')) { $('subsel').value = sub; $('subsel').onchange(); }
+    Object.entries(args || {}).forEach(([k, v]) => { const el = $('f_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+    $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   loadConn(); loadTests(); loadRuns(); resume();

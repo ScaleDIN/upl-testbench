@@ -55,11 +55,12 @@ def build(title="R&S UPL"):
         css += "\n" + _strip_css(_read(app_css))
     page = _read(os.path.join(KIT, "template.html"))
     kit_js = "\n".join(_strip_js(_read(os.path.join(KIT, f))) for f in KIT_JS)
-    # app.js first (defines the page), then wizard.js if present (uses K + globals from app.js)
+    # app.js first (defines the page + window.startRun), then the modal scripts that use it.
     dev_js = [_strip_js(_read(os.path.join(UI, "app.js")))]
-    wz = os.path.join(UI, "wizard.js")
-    if os.path.isfile(wz):
-        dev_js.append(_strip_js(_read(wz)))
+    for extra in ("guided.js", "wizard.js"):
+        p = os.path.join(UI, extra)
+        if os.path.isfile(p):
+            dev_js.append(_strip_js(_read(p)))
     for k, v in (("__TITLE__", title), ("__CSS__", css), ("__BODY__", body.strip()),
                  ("__KIT_JS__", kit_js),
                  ("__DEVICE_JS__", "\n".join(dev_js))):

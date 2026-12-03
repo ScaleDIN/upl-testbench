@@ -38,6 +38,7 @@ STATE = os.path.join(HERE, "state.json")
 sys.path.insert(0, HERE)
 import introspect  # noqa: E402
 import devices  # noqa: E402
+import guided  # noqa: E402
 
 try:
     import wizard as wizard_mod  # noqa: E402
@@ -409,6 +410,9 @@ class Handler(BaseHTTPRequestHandler):
             self._start(self._body()); return
         if path == "/api/run/stop":
             RUNNER.stop(); self._send(200, {"status": RUNNER.status}); return
+        if path.startswith("/api/guided/"):
+            if guided.handle_post(self, path, self._body()):
+                return
         if wizard_mod and path.startswith("/api/wizard/"):
             if wizard_mod.handle_post(self, path, self._body()):
                 return

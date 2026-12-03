@@ -5,7 +5,8 @@
   <div><h1 id="name">R&S UPL</h1><div class="mut" id="sub">audio analyzer &mdash; test runner</div></div>
   <div class="hright">
     <span id="connpill" class="pill">not probed</span>
-    <button class="hbtn" id="wizbtn" title="Create a new test">+ New test</button>
+    <button id="guidedbtn" title="Set up a test by answering a few questions">Guided setup</button>
+    <button class="hbtn" id="wizbtn" title="Create a new test script">+ New test</button>
   </div>
 </header>
 
@@ -62,6 +63,9 @@
     </section>
   </section>
 </div>
+
+<!-- Guided setup: a question-led flow that runs an existing test -->
+<div id="gmodal" class="modal" style="display:none"></div>
 
 <!-- Wizard modal: a drag-and-drop block builder that writes a real measurements/*.py -->
 <div id="wizard" class="modal" style="display:none"></div>

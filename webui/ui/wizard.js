@@ -2,6 +2,7 @@
    or get a portable AI prompt for anything the blocks don't cover. window.Wizard. */
 (function () {
   const $ = K.$;
+  const jpost = window.jpost || ((url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) }));
   let BLOCKS = [], STEPS = [], TAB = 'blocks', dragFrom = -1;
 
   async function ensureBlocks() {
@@ -131,13 +132,13 @@
       desc: $('wzdesc').value.trim(), blocks: STEPS };
   }
   async function preview() {
-    const r = await (await K.post('/api/wizard/generate', payload())).json();
+    const r = await (await jpost('/api/wizard/generate', payload())).json();
     const g = $('wzgen'); g.style.display = ''; g.textContent = r.source || r.error || '';
   }
   async function generate(save) {
     const p = payload();
     if (!p.name) { $('wzmsg').textContent = 'needs a file name'; return; }
-    const g = await (await K.post('/api/wizard/generate', p)).json();
+    const g = await (await jpost('/api/wizard/generate', p)).json();
     if (!g.ok) { $('wzmsg').textContent = g.error || 'generate failed'; return; }
     if (!save) { $('wzgen').style.display = ''; $('wzgen').textContent = g.source; return; }
     await doSave(p.name, g.source);
@@ -154,7 +155,7 @@
   }
   function wireAI() {
     $('wzbuild').onclick = async () => {
-      const r = await (await K.post('/api/wizard/ai_prompt', payloadAI())).json();
+      const r = await (await jpost('/api/wizard/ai_prompt', payloadAI())).json();
       const p = $('wzprompt'); p.style.display = ''; p.textContent = r.prompt || '';
       $('wzcopy').style.display = '';
       $('wzcopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(r.prompt);
@@ -171,7 +172,7 @@
   }
 
   async function doSave(name, source, msgId) {
-    const r = await (await K.post('/api/wizard/save', { name, source })).json();
+    const r = await (await jpost('/api/wizard/save', { name, source })).json();
     const msg = $(msgId || 'wzmsg');
     if (!r.ok) { if (msg) msg.textContent = r.error || 'save failed'; return; }
     close();
