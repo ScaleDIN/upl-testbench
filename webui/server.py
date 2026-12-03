@@ -37,6 +37,7 @@ STATE = os.path.join(HERE, "state.json")
 
 sys.path.insert(0, HERE)
 import introspect  # noqa: E402
+import devices  # noqa: E402
 
 try:
     import wizard as wizard_mod  # noqa: E402
@@ -382,6 +383,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"runs": list_runs()}); return
         if path == "/api/conn":
             self._send(200, load_state()); return
+        if path == "/api/ports":
+            self._send(200, devices.ports()); return
+        if path == "/api/audio":
+            self._send(200, devices.audio()); return
         if path == "/api/run/status":
             self._send(200, RUNNER.snapshot()); return
         if path == "/api/run/stream":

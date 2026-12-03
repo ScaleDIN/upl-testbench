@@ -12,12 +12,22 @@
 <section class="card conn">
   <div class="bar">
     <label class="clbl">Connection
-      <input id="port" autocomplete="off" aria-label="UPL port" placeholder="GPIB0::20::INSTR or COM2">
+      <select id="portsel" aria-label="UPL port"></select>
     </label>
+    <span id="gpibwrap" style="display:none">addr <input id="gpibaddr" type="number" value="20" min="0" max="30" style="width:4.5em"></span>
+    <input id="portman" autocomplete="off" placeholder="COM2 or GPIB0::20::INSTR" style="display:none;max-width:15em">
     <button id="probe">Probe</button>
     <span class="mut" id="probest"></span>
     <span class="sp"></span>
+    <button id="rescan" class="hbtn" title="Re-scan serial / GPIB ports">&#x27f3; ports</button>
     <button id="refreshruns" class="hbtn" title="Reload the catalogue and run history">&#x21bb;</button>
+  </div>
+  <div class="bar" id="serialopts" style="display:none">
+    <span class="mut">Serial settings: <b>115200</b> baud &middot; 8 data &middot; no parity &middot; 1 stop &middot; handshake</span>
+    <select id="handshake">
+      <option value="rtscts">RTS/CTS &mdash; full null-modem cable (standard)</option>
+      <option value="xon">XON/XOFF &mdash; 3-wire cable (adds ,xon)</option>
+    </select>
   </div>
 </section>
 

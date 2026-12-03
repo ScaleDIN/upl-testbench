@@ -3,21 +3,77 @@
 (function () {
   K.init({ storePrefix: 'upl-' });
   const $ = K.$;
-  let TESTS = [], GROUPS = [], CUR = null, CURSUB = null, ES = null;
+  let TESTS = [], GROUPS = [], CUR = null, CURSUB = null, ES = null, AUDIO = null;
 
   // ---------------------------------------------------------------- connection
-  async function loadConn() {
-    try {
-      const c = await K.getJSON('/api/conn');
-      if (c.port && !$('port').value) $('port').value = c.port;
-    } catch (e) {}
+  // The dropdown value is a tagged string: "s:COM2" serial, "r:GPIB0::20::INSTR" a discovered
+  // resource, "g:" the GPIB address entry, "m:" manual. resolvePort() turns the current choice
+  // (+ handshake / address / manual field) into the actual --port string.
+  async function loadPorts(saved) {
+    let d = {};
+    try { d = await K.getJSON('/api/ports', 16000); } catch (e) {}
+    const sel = $('portsel'); sel.innerHTML = '';
+    const grp = (lbl) => { const g = document.createElement('optgroup'); g.label = lbl; sel.appendChild(g); return g; };
+    if ((d.serial || []).length) {
+      const g = grp('Serial');
+      d.serial.forEach(([name, desc]) => add(g, 's:' + name, desc ? name + ' — ' + desc : name));
+    }
+    const gpib = d.gpib || [];
+    const gg = grp('GPIB');
+    add(gg, 'g:', 'GPIB — address…');                         // always available (handles phantom list)
+    if (gpib.length && gpib.length <= 4) gpib.forEach((r) => add(gg, 'r:' + r, r));
+    const gm = grp('Other'); add(gm, 'm:', 'Enter manually…');
+    // restore the saved port as the selection
+    selectSaved(saved || '');
+    updateConn(false);
   }
-  $('port').addEventListener('change', () => K.post('/api/conn', { port: $('port').value.trim() }));
+  function add(g, value, label) { const o = document.createElement('option'); o.value = value; o.textContent = label; g.appendChild(o); }
+  function selectSaved(port) {
+    const sel = $('portsel');
+    const bare = port.replace(/,xon$/i, '');
+    if (/^GPIB/i.test(port)) {
+      if ([...sel.options].some((o) => o.value === 'r:' + port)) sel.value = 'r:' + port;
+      else { sel.value = 'g:'; const m = port.match(/::(\d+)::/); if (m) $('gpibaddr').value = m[1]; }
+    } else if (/^COM/i.test(bare)) {
+      const v = 's:' + bare;
+      if ([...sel.options].some((o) => o.value === v)) sel.value = v; else { sel.value = 'm:'; $('portman').value = port; }
+      if (/,xon$/i.test(port)) $('handshake').value = 'xon';
+    } else if (port) { sel.value = 'm:'; $('portman').value = port; }
+  }
+  function resolvePort() {
+    const v = $('portsel').value;
+    if (v === 'g:') return 'GPIB0::' + ($('gpibaddr').value || '20') + '::INSTR';
+    if (v === 'm:') return $('portman').value.trim();
+    if (v.startsWith('r:')) return v.slice(2);
+    if (v.startsWith('s:')) { const p = v.slice(2); return $('handshake').value === 'xon' ? p + ',xon' : p; }
+    return '';
+  }
+  function updateConn(save = true) {
+    const v = $('portsel').value;
+    $('gpibwrap').style.display = v === 'g:' ? '' : 'none';
+    $('portman').style.display = v === 'm:' ? '' : 'none';
+    $('serialopts').style.display = v.startsWith('s:') ? '' : 'none';
+    const port = resolvePort();
+    $('connpill') && K.pill('connpill', port ? 'set · not probed' : 'no port', '');
+    if (save && port) K.post('/api/conn', { port });
+  }
+  ['portsel', 'gpibaddr', 'portman', 'handshake'].forEach((id) => {
+    const el = $(id); if (el) el.addEventListener('change', () => updateConn());
+  });
+  $('rescan').onclick = async () => { $('rescan').disabled = true; await loadPorts(resolvePort()); $('rescan').disabled = false; };
+
+  async function loadConn() {
+    let saved = '';
+    try { saved = (await K.getJSON('/api/conn')).port || ''; } catch (e) {}
+    await loadPorts(saved);
+  }
   $('probe').onclick = async () => {
+    const port = resolvePort();
+    if (!port) { $('probest').textContent = 'pick a port first'; return; }
     $('probe').disabled = true; $('probest').textContent = 'probing…';
     K.pill('connpill', 'probing…', '');
     try {
-      const r = await (await K.post('/api/probe', { port: $('port').value.trim() })).json();
+      const r = await (await K.post('/api/probe', { port })).json();
       $('probest').textContent = r.reply || '';
       K.pill('connpill', r.ok ? 'UPL online' : 'no reply', r.ok ? 'ok' : 'bad');
     } catch (e) { $('probest').textContent = 'request failed'; K.pill('connpill', 'error', 'bad'); }
@@ -100,6 +156,22 @@
     bar.innerHTML = '<button id="go">Run</button><span class="mut" id="goerr"></span>';
     fc.appendChild(bar);
     $('go').onclick = run;
+    if (fc.querySelector('[data-audio]')) fillAudio();
+  }
+
+  // Fill any audio-output picker (the USB-DAC --device field) from /api/audio, cached.
+  async function fillAudio() {
+    if (!AUDIO) {
+      try { AUDIO = (await K.getJSON('/api/audio', 22000)).outputs || []; } catch (e) { AUDIO = []; }
+    }
+    document.querySelectorAll('select[data-audio]').forEach((sel) => {
+      const cur = sel.value;
+      const opts = ['<option value="">(pick the DAC output)</option>'].concat(
+        AUDIO.map(([i, name, rate]) => '<option value="' + i + '">' + K.esc(i + ' — ' + name) + '</option>'));
+      if (!AUDIO.length) opts.push('<option value="" disabled>no WASAPI outputs found</option>');
+      sel.innerHTML = opts.join('');
+      sel.value = cur;
+    });
   }
 
   function fieldRow(o) {
@@ -110,6 +182,13 @@
     row.dataset.kind = o.is_flag ? 'flag' : (o.positional ? 'pos' : 'opt');
     const lab = '<label for="f_' + o.dest + '">' + K.esc(o.positional ? o.dest : name) + '</label>';
     let ctrl;
+    if (o.dest === 'device') {
+      // the PC audio OUTPUT for --source pc: a picker of WASAPI outputs (filled after render)
+      ctrl = '<div><select id="f_device" data-audio="1"><option value="">(scanning outputs…)</option></select>'
+        + '<div class="hh">the USB DAC’s Windows output (WASAPI exclusive) — set its volume to 100% and turn off enhancements</div></div>';
+      row.innerHTML = lab + ctrl;
+      return row;
+    }
     if (o.is_flag) {
       ctrl = '<span><input type="checkbox" id="f_' + o.dest + '"' + (o.default === true ? ' checked' : '') + '> <span class="hh">' + K.esc(o.help || '') + '</span></span>';
       row.innerHTML = ctrl + lab;  // checkbox first for flags

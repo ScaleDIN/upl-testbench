@@ -12,9 +12,41 @@ python -m webui --open     # and open it in a browser
 python -m webui --port 8080 --host 0.0.0.0   # reachable from another machine
 ```
 
-Only one test runs at a time (there is one instrument). The connection (a VISA GPIB resource such
-as `GPIB0::20::INSTR`, or a COM port) is set once at the top and remembered; **Probe** sends
-`*IDN?` to confirm the UPL is listening.
+Only one test runs at a time (there is one instrument).
+
+## Connection
+
+The bar at the top is a dropdown of what's actually plugged in, scanned with **⟳ ports**:
+
+- **Serial (COM):** picking a COM port shows the fixed UPL settings — **115200 · 8 data · no
+  parity · 1 stop** — and a handshake choice: **RTS/CTS** for a full null-modem cable (the
+  standard), or **XON/XOFF** for a 3-wire cable (this just appends `,xon` to the port, which
+  `upl_capture` understands).
+- **GPIB:** a single **GPIB — address…** entry with an address box (default **20**). VISA lists a
+  device at every address when the UPL is in the wrong remote mode, so the UI collapses that to one
+  entry rather than 30; discovered resources are listed individually only when there are a few.
+- **Enter manually…** for anything else.
+
+**Probe** sends `*IDN?` to confirm the UPL is listening on the chosen port. The choice is
+remembered between sessions.
+
+## Running a USB DAC test
+
+The UPL measures a USB DAC by having **this PC play the test tones into it** (`dac_test.py
+--source pc`) while the UPL's analog analyzer reads the DAC's output:
+
+1. Wire the **DAC's analog out → the UPL analyzer input**, and connect the UPL for control (COM or
+   GPIB, above). Plug the USB DAC into this PC.
+2. Open **DAC test (B29 / USB)**, set **source → pc**, and pick the DAC from the **device**
+   dropdown (it lists the PC's WASAPI outputs). Set that output's **Windows volume to 100 %** and
+   turn off any "enhancements" — WASAPI exclusive still obeys the endpoint volume.
+3. Pick a subcommand — `check` (quick lock/level sanity), `fr`, `thdn`, or `all` — optionally tick
+   **aes17** (20 kHz brickwall for ASR-style THD+N), then **Run**. The report opens when it's done.
+
+**DAC one-shot (guided)** does the same with an interactive front end (lists ports + outputs,
+probes which sample rates the DAC accepts, then runs `dac_test`), and `--probe-only` just lists
+everything. For a DAC with an S/PDIF or AES input instead of USB, leave **source → upl** — the UPL
+generates the digital stream itself.
 
 ## What you get
 
