@@ -54,8 +54,15 @@
 
 /* wizard modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;padding:20px;overflow:auto}
-.modal .sheet{background:var(--card);border-radius:12px;max-width:1040px;width:100%;margin:auto;padding:18px 20px}
+.modal .sheet{background:var(--card);border-radius:12px;max-width:1040px;width:100%;margin:auto;padding:18px 22px}
 .modal h2{margin-top:0}
+/* the name/title/description rows and any .fld inside the modal: tidy label + full-width control */
+.modal .sheet .fld{display:grid;grid-template-columns:8em minmax(0,1fr);gap:8px 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.modal .sheet .fld:first-of-type{border-top:1px solid var(--line)}
+.modal .sheet .fld>label{font-weight:600}
+.modal .sheet .fld input,.modal .sheet .fld select,.modal .sheet .fld textarea{max-width:none;width:100%}
+.modal .sheet textarea{font:13px/1.45 ui-monospace,monospace;resize:vertical}
+.modal .seg{max-width:260px}
 .wz{display:flex;gap:14px;align-items:flex-start}
 .wz .palette{flex:0 0 220px}
 .wz .steps{flex:1;min-width:0}

@@ -4,14 +4,17 @@
   const $ = K.$;
   let BLOCKS = [], STEPS = [], TAB = 'blocks', dragFrom = -1;
 
+  async function ensureBlocks() {
+    if (BLOCKS.length) return true;
+    try { BLOCKS = (await K.getJSON('/api/wizard/blocks')).blocks || []; } catch (e) { BLOCKS = []; }
+    return BLOCKS.length > 0;
+  }
   async function open() {
     const host = $('wizard');
     host.style.display = 'flex';
     host.innerHTML = sheet();
-    bind();
-    if (!BLOCKS.length) {
-      try { BLOCKS = (await K.getJSON('/api/wizard/blocks')).blocks || []; } catch (e) {}
-    }
+    bind();                 // renders the Blocks tab; palette shows a loading note meanwhile
+    await ensureBlocks();
     renderPalette(); renderSteps();
   }
   function close() { $('wizard').style.display = 'none'; }
@@ -64,6 +67,11 @@
   }
   function renderPalette() {
     const box = $('palette'); if (!box) return; box.innerHTML = '';
+    if (!BLOCKS.length) {
+      box.innerHTML = '<p class="mut" style="font-size:12px">Loading blocks… <a href="#" id="blkretry">retry</a></p>';
+      const r = $('blkretry'); if (r) r.onclick = async (e) => { e.preventDefault(); if (await ensureBlocks()) renderPalette(); };
+      return;
+    }
     BLOCKS.forEach((b) => {
       const d = document.createElement('div');
       d.className = 'blk'; d.draggable = true; d.textContent = b.label; d.title = b.help || '';
@@ -170,5 +178,6 @@
     if (window.reloadAfterWizard) window.reloadAfterWizard(r.id);
   }
 
+  ensureBlocks();  // warm the palette so the first open is instant
   window.Wizard = { open, close };
 })();
