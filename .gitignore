@@ -23,6 +23,10 @@
 __pycache__/
 *.pyc
 
+# web UI runtime state and debug log (the webui/ code itself is tracked)
+/webui/state.json
+/webui_server.log
+
 # third-party manuals, app notes, test disc, option data, DUT docs -- see external/README.md.
 # Only the placeholder READMEs are tracked.
 /external/**

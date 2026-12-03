@@ -1,0 +1,58 @@
+<!-- R&S UPL web UI. Structure: header, connection bar, then a sidebar (tests + recent runs) beside
+     the work area (the selected test's auto-built form, the live run console, the report). -->
+<main>
+<header>
+  <div><h1 id="name">R&S UPL</h1><div class="mut" id="sub">audio analyzer &mdash; test runner</div></div>
+  <div class="hright">
+    <span id="connpill" class="pill">not probed</span>
+    <button class="hbtn" id="wizbtn" title="Create a new test">+ New test</button>
+  </div>
+</header>
+
+<section class="card conn">
+  <div class="bar">
+    <label class="clbl">Connection
+      <input id="port" autocomplete="off" aria-label="UPL port" placeholder="GPIB0::20::INSTR or COM2">
+    </label>
+    <button id="probe">Probe</button>
+    <span class="mut" id="probest"></span>
+    <span class="sp"></span>
+    <button id="refreshruns" class="hbtn" title="Reload the catalogue and run history">&#x21bb;</button>
+  </div>
+</section>
+
+<div class="layout">
+  <aside class="side">
+    <div class="card">
+      <h2>Tests</h2>
+      <div id="tests"></div>
+    </div>
+    <details class="card" id="d-runs" open>
+      <summary>Recent runs</summary>
+      <div id="runs" class="runs"></div>
+    </details>
+  </aside>
+
+  <section class="work">
+    <div class="card" id="formcard">
+      <p class="mut">Pick a test on the left to set it up and run it.</p>
+    </div>
+
+    <section class="card" id="runcard" style="display:none">
+      <div class="bar">
+        <b id="runtitle"></b>
+        <span class="pill" id="runstatus">idle</span>
+        <span class="mut" id="runclock"></span>
+        <span class="sp"></span>
+        <button id="stopbtn" class="d" style="display:none">Stop</button>
+        <a id="reportlink" target="_blank" style="display:none"><button>Open report &#x2197;</button></a>
+      </div>
+      <pre id="runout" aria-live="polite"></pre>
+      <iframe id="reportframe" style="display:none" title="Report"></iframe>
+    </section>
+  </section>
+</div>
+
+<!-- Wizard modal: a drag-and-drop block builder that writes a real measurements/*.py -->
+<div id="wizard" class="modal" style="display:none"></div>
+</main>
