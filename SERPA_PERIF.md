@@ -397,9 +397,56 @@ Bit 6 is the direction and bit 7 the step pulse. It resets to mid-scale (`0x20`)
 
 1. SERPA is done as far as the firmware goes (host + DSP sides, DMA, §2.3–2.9). What's left
    needs hardware: the word 3/4 upper bits and the RX bit-count field (logic analyser on
-   FSX/FSR/CLKX), the IAI config-bus word format, what the INT0/INT1 inputs (SDA, GINT) do
+   FSX/FSR/CLKX, see §6), the IAI config-bus word format, what the INT0/INT1 inputs (SDA, GINT) do
    inside the chip, and the UFS source on DSP-B.
 2. PERIF2 is done as far as the firmware goes. Registers 6 and 8–10 and reg 14 bit 7 can only
    be named by experiment (a replacement design could simply latch them).
 3. Record the setup-RAM battery (G2, 3.4 V) as a maintenance item and back up the RAM
    contents over RS-232 if `DIAG:DEV` can reach it.
+
+## 6. Capturing in-circuit with a logic analyser (planning, 2026‑12‑21)
+
+Neither chip contains firmware, so a capture shows **behaviour** to copy into a CPLD/FPGA
+replacement and to check it against. Nothing is read out of the chips.
+
+### 6.1 Channel budget
+
+- **SERPA must be captured bus side + serial side at once.** The point is cause and effect:
+  which bus write produced which serial frame, and which received word raised INT/DRQ6.
+  - **DSP-side instance (D39/D40/D41):** the full pin set is ~50 signals (D0–D31). A useful
+    subset is ~30: D0–D15, DA0–2, WR, STRB, CS, the TX side (CLKX, LR, DX0/FSX0, DX1/FSX1),
+    one RX port (CLKRn/FSRn/DRn), INT.
+  - **ISA instance (D1):** D0–D15, the D16–D31 control/strobe pins in use, IOWR/IORD/CS, INT,
+    DACK6 and the serial lines are also more than 16.
+  - So **32 channels** in one capture. With 16 it takes several trigger-aligned passes, which
+    lose the exact ordering a clone has to match.
+- **PERIF2 fits 16 channels per pass.** Host side: DATA0–7, ADR0–3 (SA1/SA11–13), CSB, WRB,
+  RDB, INT = 16. Key matrix (ROW0–7, COL0–7) and encoder (RMK1/RMK2) are slow (ms scale): a
+  separate pass. Mostly scan timing and debounce; the register map (§3.2) is already known.
+
+### 6.2 Speed [I]
+
+- Fastest signals: the TMS320C31 bus on the DSP-side SERPAs (H1 most likely 30 MHz; §2.9 has
+  15 MHz = H3/2) and audio bit clocks of a few MHz. ISA side (D1, PERIF2) is slower.
+- Timing mode: aim for 125–250 MS/s on every active channel (4–8 samples per bus cycle).
+  Alternatively, **state mode** clocked from STRB or H1 for the DSP bus, if the analyser's
+  external-clock limit allows it.
+
+### 6.3 Analyser choice
+
+- **DSLogic U3Pro32** (32 ch, USB 3.0, 2 Gbit buffer shared by the active channels: ~64 Mbit
+  per channel at 32, about 0.25 s at 250 MS/s; long captures via streaming). Enough for
+  start-up sequences and single transactions. The U3Pro16 is enough for PERIF2 only.
+  Not yet checked: the maximum buffered rate with all 32 channels on, the external-clock
+  limit, and the maximum input voltage.
+- Software: DSLogic's DSView (sigrok decoders; plain PulseView support for the U3Pro lags).
+
+### 6.4 Practical points
+
+- **PLCC-68 test clip** (Pomona-style) on the chip, so nothing is soldered to the board.
+- Board logic is 5 V HCT/ACT: threshold ~1.4–1.6 V; check the analyser's input limit first.
+- Same read-only rules as §4: capture during normal start-up and operation only. Don't drive
+  any pin, and don't provoke reads of `0x3392` or `0x0390`/`0x0B90`.
+- Useful first captures: DSP-side SERPA start-up (word 3 = 2, then words 4, 6, 7, §2.7) together with
+  the first serial frames (fills in the word 3/4 upper bits and RX bit count, §5 item 1); the
+  IAI config bus on D1 (CLOCK/DI/DO/WRITE/READ) for its word format.
