@@ -37,7 +37,7 @@ class KeyBuffer:
     def __getitem__(self, i): return self.e.r16(0x400 + self.ptr()[0])
     def popleft(self):
         h = self.ptr()[0]; v = self.e.r16(0x400 + h)
-        if v != 0x0E7F: self.e.log("key %04X taken by the firmware" % v)   # 0E7F: posted ~40x/s by the firmware itself
+        self.e.log("key %04X taken by the firmware" % v)
         self.e.w16(0x41A, 0x1E if h + 2 >= 0x3E else h + 2); return v
     def append(self, v):
         h, t = self.ptr(); n = 0x1E if t + 2 >= 0x3E else t + 2
@@ -65,7 +65,7 @@ class Emu:
         self.keys = KeyBuffer(self)
         self.xms = {}
         self.files = {}
-        self.cwd = "UPL"; self.via = 0
+        self.cwd = "UPL"; self.via = self.modes = 0; self.lasttext = 0
         self.dta = (0, 0)
         self.finds = {}
         self.lasterr = self.strategy = self.umb = 0
@@ -234,6 +234,7 @@ class Emu:
                 if t > shot:
                     self.snapshot("t%03d" % shot); shot += self.a.shot
                 self.bus.poll(t)
+                if self.modes == 1: self.boot_keys()
                 if self.r("fl") & IF and (self.r("cs") != STUB or self.r("ip") > 0x900):
                     v = self.bus.irq()
                     if v is not None:
@@ -352,6 +353,7 @@ class Emu:
         if self.i10[k] == 1: self.log(k, "from", self.retaddr(), "b1470=" + self.m((self.base + 0x884) * 16 + 0x1470, 4).hex())
         ah, al = self.r("ah"), self.r("al")
         if ah == 0:
+            self.modes += al == 0x12      # the 1st is the opening screen, the 2nd the panels
             self.log("video mode %02X" % al, "from", self.retaddr()); self.vga.set_mode(al & 0x7F, al & 0x80)
             self.w8(0x449, al & 0x7F)
         elif ah == 0x0F: self.s("al", self.vga.mode); self.s("ah", 80); self.s("bh", 0)
@@ -425,7 +427,14 @@ class Emu:
             return ["%05X %04X:%04X bp %04X\n" % (r[i & 4095], ss[i & 4095], sp[i & 4095], bp[i & 4095]) for i in range(max(0, b - n), b)]
         return ["%05X" % r[i & 4095] for i in range(max(0, b - n), b)]
 
-    def tty(self, c): self.con.append(chr(c))
+    def tty(self, c): self.con.append(chr(c)); self.lasttext = time.time()
+
+    def boot_keys(self):
+        """Press ENTER at the start-up prompts (blank EEPROM, no analog boards...) once one has stood for 0.3 s."""
+        if self.modes != 1 or self.a.no_boot_keys or self.keys or time.time() - self.lasttext < 0.3: return
+        t = "".join(self.con[-160:]); self.lasttext = time.time() + 0.5
+        if any(k in t for k in ("any key", "other key", "board nr.:", "ENTER ->")):
+            self.log("start-up prompt: ENTER pressed"); self.keys.append(0x1C0D)
 
     def hooked_write(self):
         """The firmware hooks INT 10h and draws console text itself in mode 12h (colour, pixel offset and
@@ -739,7 +748,9 @@ if __name__ == "__main__":
     ap.add_argument("--no-hw", action="store_true", help="leave SERPA/PERIF2 out (reads give FFFF)")
     ap.add_argument("--mux", default="56", help="hex, SERPA status pins 0-6")
     ap.add_argument("--key", action="append", default=[], help="TIME:SCANCODE:ASCII hex, e.g. 20:1C:0D")
+    ap.add_argument("--no-boot-keys", action="store_true", help="don't press ENTER at the start-up prompts")
     ap.add_argument("--panel", action="append", default=[], help="front-panel button TIME:ROWCOL hex, e.g. 25:42 (table in README)")
+    ap.add_argument("--knob", action="append", default=[], help="turn the knob TIME:STEPS, e.g. 25:-3")
     a = ap.parse_args()
     if "results" in os.path.abspath(a.cdrive).split(os.sep): sys.exit("--cdrive must be a copy, not results/DISK")
     e = Emu(a); e.run()

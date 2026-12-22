@@ -174,7 +174,8 @@ class UplHardware:
         self.syms = [{**L, **syms(u + "/A.H", "DSPA_")}, {**L, **syms(u + "/B.H", "DSPB_")}]
         self.d = [Dsp(self, 0), Dsp(self, 1)]
         self.ctl = 0x30; self.w = {}; self.lo = [0, 0]; self.ram = [0] * 32768; self.ra = 0
-        self.ee = Eeprom(bytearray(b"\xff" * 2048)); self.iai = 0; self.pq = collections.deque(sorted((float(k.split(":")[0]), int(k.split(":")[1], 16)) for k in bus.e.a.panel)); self.pst = 0
+        self.ee = Eeprom(bytearray(b"\xff" * 2048)); self.iai = 0; self.pq = collections.deque(sorted((float(k.split(":")[0]), int(k.split(":")[1], 16)) for k in bus.e.a.panel))
+        self.kq = collections.deque(sorted((float(k.split(":")[0]), int(k.split(":")[1])) for k in bus.e.a.knob)); self.knob = 0; self.pst = 0
         self.iailog = []
         self.mux = int(e.a.mux, 16)          # status pins, SERPA_PERIF.md 2.5
 
@@ -220,9 +221,14 @@ class UplHardware:
         self.dma()
         if self.pq and not self.pst & 1 and t >= self.pq[0][0]: self.key = self.pq.popleft()[1]; self.pst |= 1; self.bus.raise_irq(10); self.bus.e.log("panel button %02X pressed, IRQ10 raised" % self.key); self.kn = 4
 
+        if self.kq and t >= self.kq[0][0]:
+            n = self.kq.popleft()[1]; self.knob += 2 * n; self.pst |= 8; self.bus.raise_irq(10); self.bus.e.log("knob turned %+d" % n)
+
     # PERIF2: register n at 4390h + 800h*(n>>1) + 2*(n&1)
     def perif_read(self, p):
         if p == 0x5B92: v = self.pst; self.pst = 0; return v
+        if p == 0x4392: return self.knob & 0xFF             # knob count is biased: 8000h = not moved. 2 counts per step
+        if p == 0x4B90: v = (self.knob >> 8 & 0xFF) ^ 0x80; self.knob = 0; return v
         if p == 0x4390:
             if getattr(self, "kn", 0): self.bus.e.log("firmware read the button code"); self.kn = 0
             return getattr(self, "key", 0)
