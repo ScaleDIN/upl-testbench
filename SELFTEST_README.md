@@ -9,7 +9,7 @@ reading, the classic text report, and a CSV to compare against future runs. It c
 front-panel setup (`--preserve`) and always leaves the UPL in a known state.
 
 This guide is self-contained — you shouldn't need anything else from this repo except the three
-files named below. Reference run: 2026-09-22, serial 100330/6, firmware 3.06 — **121/121
+files named below. Reference run: 2026-09-22, firmware 3.06 — **121/121
 readings passed**. (`CLAUDE.md`, if you have it, has the full result table to compare a new run
 against, but it isn't required to use this script.)
 

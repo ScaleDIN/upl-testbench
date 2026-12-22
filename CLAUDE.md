@@ -726,7 +726,7 @@ The CPU board is the **least R&S‑proprietary part** and is replaceable from th
   | Companion | Geode CS5530A‑UCE | video output, IDE, audio, PCI→ISA bridge |
   | Super I/O | Winbond W83977F‑A | FDC, serial/parallel, keyboard controller |
   | BIOS flash | ST M29F040B (512 KB) | BIOS |
-  | Label | **Kontron 18003‑1280‑30‑1RS1**, S/N **YO4680032** | module part number |
+  | Label | **Kontron 18003‑1280‑30‑1RS1** | module part number |
   | Sockets | SO‑DIMM (RAM); **CompactFlash** — empty in the photo | |
   | Date codes | ST flash "0433", IDT logic "K0435M" | module built ~2004 |
 
@@ -929,7 +929,7 @@ selector and a mid-table timeout.
 ```
 python upl_capture.py --port COM7 --label sern diagdump --devices SERN
 ```
-The serial is known (**100330/6**), so this one run checks that the walk works, what `SYST:ERR?`
+The serial is known (it's on the unit), so this one run checks that the walk works, what `SYST:ERR?`
 says at the end of a table, and what the raw values look like — all against a known answer.
 Only then run the default list:
 ```
@@ -1737,8 +1737,8 @@ Internal loopback (`*RST; INP:TYPE GEN2`), UPL on PC COM2 at 115200.
 - **`diagdump` run.** Results in `results/diagdump/full_20260923-225942/diag.{csv,json}` (moved
   there 2026‑09‑24 from `results/diag_full_2026-09-23.*`) — **git-ignored** (serial +
   option key; the repo has a public GitHub remote). Keep a copy with the disk image.
-  - `SERN`: **4 words, `100330`, `6`, `412`, `0`**, ends with `-222` at addr 4. Words 0–1 match the
-    known serial 100330/6 — the walk works. Words 2–3 are new; meaning unknown (date code? model?).
+  - `SERN`: **4 words, the serial number's two halves, then `412`, `0`**, ends with `-222` at addr 4. Words 0–1 match the
+    known serial — the walk works. Words 2–3 are new; meaning unknown (date code? model?).
   - `INSTkey`: **10 words**, ends with `-222` at addr 10. The option key.
   - **`CAGEn`, `CANLr0`, `CLDG`, `CDPHase`: all refused at the select with `-222 Data out of range`**
     — not `-113`, so the keywords exist but a bare `DIAG:DEV <sel>` isn't enough. Likely needs a
@@ -2017,7 +2017,7 @@ firmware's own help text).
 
 **Result: 121/121 readings within R&S factory tolerance** (full resolution — all 3 frequencies ×
 16 analyzer-range points = 48, plus generator range, low-dist gen accuracy, THD+N/DFD/noise
-inherent-performance checks, and digital audio). Unit: **serial number 100330/6**, firmware 3.06,
+inherent-performance checks, and digital audio). Unit: firmware 3.06,
 `*OPT?` = `B1(0.01),B29(2.16),B21,B22,B4,B5(1.62),B6,B10,B22,B23`. (**B21 is identified** —
 UPL‑B21 = Digital Audio Protocol; see the note further down. This line previously said "not yet
 identified". Note also that this transcription and the one in the SCPI-vocabulary section
@@ -2180,7 +2180,7 @@ Same R&S selftest, different UPL — the first outside reference we've had for o
 That unit has a different option mix (`B1, B2, B21, B22, B4, B5, B6, B8, B10, B33, B23, B9` — B2
 where ours has B29, plus B8/B9/B33).
 
-| Test | Ours (100330/6) | Theirs (828288/2) | Limit |
+| Test | Ours | Theirs (828288/2) | Limit |
 |---|---|---|---|
 | Inherent THD+N @1 kHz/2 V, A22 | −103.0 to −103.6 dB | −104.25 / −104.34 dB | ≤ −93 |
 | Inherent THD+N @1 kHz, A100 | −97.7 to −97.9 dB | −97.21 / −97.54 dB | ≤ −84 |

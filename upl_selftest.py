@@ -6,7 +6,7 @@ run from a PC over the RS232 remote-control link, reporting every underlying mea
 
 Command sequence and tolerances are copied from SELFTEST_Program.TXT (user-supplied, the
 R&S factory self-test source, in external/selftest-program/) -- see CLAUDE.md for the
-full cross-reference and the run recorded on 2026-09-22 (serial 100330/6, 121/121 pass).
+full cross-reference and the run recorded on 2026-09-22 (121/121 pass).
 
 Sections covered (full resolution, matching the original):
   1. Generator range control          (6 points: 30mV..20V)
@@ -107,7 +107,7 @@ class DrySelftestUPL(DryRunUPL):
         if c.startswith("*OPT?"):
             return self.OPT
         if c.startswith("DIAG:DEV:DATA?"):
-            return "100330" if self.diag_addr == 0 else "6"
+            return "123456" if self.diag_addr == 0 else "7"
         return super()._reply(cmd)
 
 
