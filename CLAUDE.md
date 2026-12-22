@@ -57,7 +57,9 @@ below 60 Hz are skipped (`-111` there, old runs logged noise). This corrected so
 to the tone actually found, and a harmonic/hum/image counts only if ≥ 10 dB above the noise next to it (the
 Apple dongle's printed "H2 −35, hum −34 dBc" were raised noise). Found doing this: the `fft` tone was at
 **1000.0 Hz, not 997**, at all four rates of `mystery_all` and at 44.1k of `optical_20260924-223501` (no
-rejected command logged, cause unknown), so the printed H7–H9 there are up to 15 dB too low. And `mystery_all`
+rejected command logged, cause unknown), so the printed H7–H9 there are up to 15 dB too low. Fixed: `dac_test.find_tone()`
+(also used by `analog_test.py fft`) takes the tone from the spectrum and prints a NOTE when it is off; replaying the
+old spectra changes only those five. And `mystery_all`
 at 48k has a line pair ±302 Hz from a 12 kHz tone at −94 dBc, with and without the J-test/injected jitter.
 Seen in `mystery_all_20260925-220137`: at 44.1k only, a real −5.6 dB dip at 4.3 kHz (both filters, both passes).
 

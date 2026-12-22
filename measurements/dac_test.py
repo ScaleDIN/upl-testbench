@@ -1031,6 +1031,22 @@ def peak_near(freqs, lin_y, f, tol):
     return best
 
 
+def find_tone(freqs, y, f0, tol):
+    """The tone's real frequency: the strongest bin within tol of f0, refined between bins (parabola
+    through the dB values). f0 itself if nothing there stands out. In two live runs the UPL played
+    1000 Hz with 997 set (cause unknown); 3 Hz off is 27 Hz at H9, which missed the harmonic."""
+    near = [i for i, f in enumerate(freqs) if abs(f - f0) <= tol and 0 < i < len(freqs) - 1]
+    if not near:
+        return f0
+    i = max(near, key=lambda k: y[k])
+    if y[i] <= 10 * sorted(y)[len(y) // 2] or min(y[i - 1:i + 2]) <= 0:
+        return f0
+    a, b, c = (math.log(v) for v in y[i - 1:i + 2])
+    bend = a - 2 * b + c
+    shift = 0.5 * (a - c) / bend if bend < 0 else 0.0
+    return freqs[i] + max(-0.5, min(0.5, shift)) * (freqs[1] - freqs[0])
+
+
 def analyze_spectrum(freqs, y, f0, fs, log, tag):
     if len(freqs) < 2:
         log("   (spectrum empty)")
@@ -1038,6 +1054,10 @@ def analyze_spectrum(freqs, y, f0, fs, log, tag):
     res = freqs[1] - freqs[0]
     tol = max(3 * res, 1e-3 * f0)
     fund = peak_near(freqs, y, f0, max(tol, 0.01 * f0))
+    real = find_tone(freqs, y, f0, max(tol, 0.01 * f0))
+    if abs(real - f0) > max(1.0, 0.1 * res):
+        log(f"   {tag}: NOTE the tone is at {real:.1f} Hz, not the {f0:g} Hz that was set")
+        f0 = real
     fmax = freqs[-1]
     out = {"fund_V": fund}
     log(f"   {tag}: fundamental {fmt(fund, '%.4g')} V at {f0:.0f} Hz, "

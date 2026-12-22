@@ -34,9 +34,8 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 ## Suggested next, not decided
 - Overlaying more than two runs, or comparing impulse, jitter and filter results.
 - One-line results for filter-only and multitone-only runs, which have none.
-- `dac_test.analyze_spectrum` assumes the tone is at 997 Hz, but in two old runs the UPL played 1000 Hz, so the
-  printed H7-H9 are wrong there. It should find the tone in the spectrum, as `headline.py` does. Why the UPL
-  was at 1000 Hz is unknown; check on the next live `fft`.
+- Why the UPL played 1000 Hz instead of 997 Hz in two old runs is unknown. `fft` now finds the tone itself and
+  prints "NOTE the tone is at ..." when it's off; watch for that on the next live run.
 
 ## Practical
 - Python: `%LOCALAPPDATA%\Python\bin\python.exe`. Start with `python -m webui --open`.
