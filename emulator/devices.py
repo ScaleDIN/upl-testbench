@@ -11,15 +11,35 @@ class VGA:
         self.seq = [3, 0, 15, 0, 6] + [0] * 60; self.gc = [0, 0, 0, 0, 0, 0, 5, 15, 255] + [0] * 60
         self.crt = [0] * 256; self.att = [0] * 32; self.si = self.gi = self.ci = self.ai = 0; self.ff = 0
         self.pal = list(range(16)); self.dac = [[0, 0, 0] for _ in range(256)]; self.dw = self.dr = self.dc = 0
-        self.misc = 0xE3; self.writes = 0; self.font = self.make_font()
+        self.misc = 0xE3; self.writes = 0; cpi = os.path.join(emu.a.cdrive, "DOS", "EGA.CPI")
+        self.font = self.dos_font(cpi) if os.path.exists(cpi) else None
+        if self.font is None: self.font = self.make_font()
         for i in range(16):
             h = 63 if i & 8 else 42
             self.dac[i] = [h if i & 4 else (21 if i & 8 else 0), h if i & 2 else (21 if i & 8 else 0), h if i & 1 else (21 if i & 8 else 0)]
         self.dac[6] = [42, 21, 0]
 
     @staticmethod
+    def dos_font(path):
+        """8x16 code page 437 glyphs from MS-DOS's own EGA.CPI, or None."""
+        d = open(path, "rb").read()
+        if d[:5] != b"\xffFONT": return None
+        u16 = lambda a: int.from_bytes(d[a:a + 2], "little")
+        a = int.from_bytes(d[0x13:0x17], "little"); n = u16(a); a += 2
+        for _ in range(n):
+            nxt, cp, off = int.from_bytes(d[a + 2:a + 6], "little"), u16(a + 16), int.from_bytes(d[a + 24:a + 28], "little")
+            if cp == 437:
+                k = u16(off + 2); off += 6
+                for _ in range(k):
+                    h, w, cnt = d[off], d[off + 1], u16(off + 4); off += 6
+                    if (h, w) == (16, 8): return np.frombuffer(d[off:off + 4096], np.uint8).reshape(256, 16).copy()
+                    off += cnt * h * ((w + 7) // 8)
+            a = nxt
+        return None
+
+    @staticmethod
     def make_font():
-        """8x16 code page 437 glyphs, drawn from a Windows font (the PC's ROM font isn't available)."""
+        """Fallback without EGA.CPI: glyphs drawn from a Windows font. Shading and some symbols are approximate."""
         from PIL import Image, ImageDraw, ImageFont
         f = np.zeros((256, 16), np.uint8); t = ImageFont.truetype("C:/Windows/Fonts/lucon.ttf", 13)
         for c in range(1, 256):
@@ -41,11 +61,6 @@ class VGA:
         """BIOS text in a graphics mode: solid cell (background colour 0), or XOR when bit 7 is set."""
         if self.mode < 0x0D or x > 79 or y > 29: return
         o = np.arange(16) * 80 + y * 1280 + x; g = self.font[c]; self.writes += 1
-        if col < 0:        # console: keep the cell's background, text in white or black, whichever shows
-            bg = sum(int(self.p[k][o[0]] >> 7) << k for k in range(4)); lum = [sum(map(int, self.dac[self.pal[i] & 63])) for i in range(16)]
-            fg = lum.index(max(lum) if lum[bg] < 95 else min(lum))
-            for k in range(4): self.p[k][o] = (g if fg >> k & 1 else 0) | (~g & (255 if bg >> k & 1 else 0))
-            return
         for k in range(4):
             v = g if col >> k & 1 else np.zeros(16, np.uint8)
             self.p[k][o] = self.p[k][o] ^ v if col & 0x80 else v

@@ -14,6 +14,7 @@ import devices
 
 STUB = 0xF000
 XMS_OFF = 0x0800
+PRINT_OFF = 0x940
 CF, ZF, IF, TF = 1, 0x40, 0x200, 0x100
 R = dict(ax=UC_X86_REG_AX, bx=UC_X86_REG_BX, cx=UC_X86_REG_CX, dx=UC_X86_REG_DX, si=UC_X86_REG_SI,
          di=UC_X86_REG_DI, bp=UC_X86_REG_BP, sp=UC_X86_REG_SP, ip=UC_X86_REG_IP, cs=UC_X86_REG_CS,
@@ -64,12 +65,12 @@ class Emu:
         self.keys = KeyBuffer(self)
         self.xms = {}
         self.files = {}
-        self.cwd = "UPL"
+        self.cwd = "UPL"; self.via = 0
         self.dta = (0, 0)
         self.finds = {}
         self.lasterr = self.strategy = self.umb = 0
         self.umb_next, self.umb_top = 0xC800, 0xEFFF
-        self.unhandled = collections.Counter(); self.cur = [0, 0]
+        self.unhandled = collections.Counter()
         for i in range(256):
             self.w16(i * 4, i * 4)
             self.w16(i * 4 + 2, STUB)
@@ -77,6 +78,8 @@ class Emu:
         uc.mem_write(STUB * 16 + XMS_OFF, b"\xf4\xcb")
         uc.mem_write(STUB * 16 + 0x900, b"\xf4\x90\xcd\x1c\xcf")   # IRQ0: tick, then the user hook INT 1Ch
         self.w16(8 * 4, 0x900)
+        # INT 21h/40h to the console, ds:dx text, cx count: push regs; for each char INT 10h ah=0Eh bl=7; pop; iret
+        uc.mem_write(STUB * 16 + PRINT_OFF, bytes.fromhex("50 53 51 56 57 fc 89 d6 e3 10 ac 56 51 b4 0e bb 07 00 cd 10 59 5e 49 eb ef 90 5f 5e 59 5b 58 cf"))
         uc.mem_write(0xFFFF0, b"\xea\x00\x00\x00\xf0" + b"01/01/99\x00\xfc")
         self.w16(0x410, 0x0021); self.w16(0x413, 640); self.w16(0x463, 0x3D4)
         self.w16(0x400, 0x3F8); self.w16(0x402, 0x2F8); self.w16(0x408, 0x378)
@@ -277,6 +280,9 @@ class Emu:
         i, c, f = self.pop(), self.pop(), self.pop()
         if self.cf is not None: f = f & ~CF | self.cf
         if self.zf is not None: f = f & ~ZF | (ZF if self.zf else 0)
+        if self.via:       # finish the call in guest code at F000:via, which returns with IRET
+            sp = self.r("sp") - 6; self.s("sp", sp); self.uc.mem_write(self.r("ss") * 16 + sp, struct.pack("<3H", i, c, f))
+            i, c, f, self.via = self.via, STUB, 0x202, 0
         self.s("ip", i); self.s("cs", c); self.s("fl", f)
 
     def retaddr(self):
@@ -385,6 +391,11 @@ class Emu:
         elif ah in (1, 5, 0x0B, 0x10, 0x11): pass
         else: self.unknown_int(0x10)
 
+    @property
+    def cur(self): return [self.m(0x451, 1)[0], self.m(0x450, 1)[0]]      # row, column: the BIOS cursor, shared with the firmware's hook
+    @cur.setter
+    def cur(self, v): self.w16(0x450, v[0] << 8 | v[1])
+
     def tele(self, c, col):
         y, x = self.cur
         if c == 13: x = 0
@@ -414,21 +425,15 @@ class Emu:
             return ["%05X %04X:%04X bp %04X\n" % (r[i & 4095], ss[i & 4095], sp[i & 4095], bp[i & 4095]) for i in range(max(0, b - n), b)]
         return ["%05X" % r[i & 4095] for i in range(max(0, b - n), b)]
 
-    def tty(self, c):
-        """Console text. In graphics mode this stands in for R&S's STRINX.SYS console driver:
-        17h home, 16h down, 19h up, 18h right (worked out from the output, colours are approximate)."""
-        self.con.append(chr(c)); v = self.vga
-        if v.mode < 0x0D: return
-        y, x = self.cur
-        if c == 0x17: y = x = 0
-        elif c == 0x16: y += 1
-        elif c == 0x19: y -= 1
-        elif c == 0x18: x += 1
-        elif c == 13: x = 0
-        elif c == 10: y += 1
-        elif c >= 32:
-            v.char(c, min(x, 79), y, -1); x += 1
-        self.cur = [min(max(y, 0), 29), min(x, 80)]
+    def tty(self, c): self.con.append(chr(c))
+
+    def hooked_write(self):
+        """The firmware hooks INT 10h and draws console text itself in mode 12h (colour, pixel offset and
+        double height by codes 13h-19h). So return from this DOS call through a loop that sends each
+        character to INT 10h, as R&S's console driver does."""
+        if self.vga.mode != 0x12 or self.r16(0x10 * 4 + 2) == STUB: return
+        self.via = PRINT_OFF
+
 
     # ---- multiplex, XMS ------------------------------------------------------------------
     def int2f(self):
@@ -573,6 +578,7 @@ class Emu:
         h, n = self.r("bx"), self.r("cx"); f = self.files.get(h); b = self.m(self.dsdx(), n) if n else b""
         if f is None or isinstance(f, str):
             for c in b: self.tty(c)
+            self.hooked_write()
         elif n: f.write(b)
         else: f.truncate()
         self.s("ax", n)
