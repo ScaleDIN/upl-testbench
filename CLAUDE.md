@@ -53,6 +53,12 @@ only the extra THD+N reading in `check`; not yet run live.**
 work. Response is taken from the *selective* readings (`headline.response_rows`): broadband at 44.1k counts
 noise and images as level (Elektor L +0.63 dB at 20 kHz broadband, −1.12 selective). A100 selective points
 below 60 Hz are skipped (`-111` there, old runs logged noise). This corrected some old headlines too.
+**One-line results also cover impulse, FFT, images, J-test and jitter**: levels are taken from the CSV relative
+to the tone actually found, and a harmonic/hum/image counts only if ≥ 10 dB above the noise next to it (the
+Apple dongle's printed "H2 −35, hum −34 dBc" were raised noise). Found doing this: the `fft` tone was at
+**1000.0 Hz, not 997**, at all four rates of `mystery_all` and at 44.1k of `optical_20260924-223501` (no
+rejected command logged, cause unknown), so the printed H7–H9 there are up to 15 dB too low. And `mystery_all`
+at 48k has a line pair ±302 Hz from a 12 kHz tone at −94 dBc, with and without the J-test/injected jitter.
 Seen in `mystery_all_20260925-220137`: at 44.1k only, a real −5.6 dB dip at 4.3 kHz (both filters, both passes).
 
 ## Results folders and reports (2026‑09‑24)

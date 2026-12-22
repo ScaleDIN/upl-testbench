@@ -2,8 +2,8 @@
 headline.py - a run's result in one line, for the results index and the web UI's run history.
 
 Read from the CSV files in the run's folder, so it works for old runs as well as new ones and for
-runs that stopped half-way: it reports whatever was measured. Covers dac_test.py, analog_test.py and
-adc_test.py; other scripts set rep.headline themselves.
+runs that stopped half-way: it reports whatever was measured. Covers dac_test.py, analog_test.py,
+adc_test.py and the old M51 spectra; other scripts set rep.headline themselves.
 
 Every figure is the worse channel. Where sample rates differ, a range from best to worst is given.
 """
@@ -223,7 +223,159 @@ def _adc(d):
     return out
 
 
-KINDS = {"dac": _dac, "analog": _analog, "adc": _adc}
+# ---- spectra. A line only counts if it stands clear of the noise around it: on a smeared tone the raised
+# noise reads like harmonics and hum at -35 dBc (Apple dongle, 2026-09-27).
+CLEAR = 10.0                # dB above the noise next to it
+
+
+class _Spectrum:
+    """One FFT trace: levels in dB relative to its strongest line, the test tone."""
+    def __init__(self, rows):
+        pts = [(f, v) for f, v in ((_n(r.get("freq_Hz")), _n(r.get("level_V"))) for r in rows)
+               if f is not None and v is not None]
+        self.ok = len(pts) > 100
+        if not self.ok:
+            return
+        self.f, v = [p[0] for p in pts], [max(p[1], 1e-12) for p in pts]
+        self.res = self.f[1] - self.f[0]
+        at = max(range(5, len(v)), key=v.__getitem__)       # not the DC bins
+        self.y = [20 * math.log10(x / v[at]) for x in v]
+        self.ok = sorted(self.y)[len(v) // 2] < -30 and at < len(v) - 1
+        if not self.ok:
+            return                                          # no tone in this spectrum
+        a, b, c = self.y[at - 1:at + 2]                     # between bins: x9 for H9 needs the fraction
+        self.f0 = self.f[at] + self.res * (0.5 * (a - c) / (a - 2 * b + c) if a - 2 * b + c else 0)
+        rest = sum(x * x for i, x in enumerate(v) if abs(i - at) > 8 and self.f[i] >= 20)
+        tone = sum(x * x for x in v[max(0, at - 8):at + 9])
+        self.rest = 10 * math.log10(max(rest, 1e-30) / tone)
+
+    def line(self, f, tol):
+        """(level at f, does it stand clear of its surroundings)."""
+        i, k = round((f - self.f[0]) / self.res), max(1, round(tol / self.res))
+        near = self.y[max(0, i - k):i + k + 1]
+        around = self.y[max(5, i - k - 25):max(5, i - k)] + self.y[i + k + 1:i + k + 26]
+        if i < 0 or i >= len(self.y) or not near or not around:
+            return None, False
+        return max(near), max(near) > sorted(around)[len(around) // 2] + CLEAR
+
+
+def _spectra(d, name, *keys):
+    groups = {}
+    for r in _rows(d, name):
+        groups.setdefault(tuple(r.get(k, "") for k in keys), []).append(r)
+    return [(k, s) for k, s in ((k, _Spectrum(g)) for k, g in groups.items()) if s.ok]
+
+
+def _fft(d):
+    spec = [s for _, s in _spectra(d, "fft.csv", "fs", "analyzer")]
+    if not spec:
+        return []
+    dirty = max(s.rest for s in spec)
+    if dirty > -40:
+        return ["TONE NOT CLEAN: everything else adds up to %.0f dB" % dirty]
+    out, harm, hum = [], [], []
+    for s in spec:
+        tol = max(3 * s.res, 1e-3 * s.f0)
+        for k in range(2, 10):
+            v, clear = s.line(k * s.f0, tol)
+            if clear:
+                harm.append((v, k))
+        for m in (50, 60, 100, 120, 150, 180) if s.res <= 10 and s.f0 > 400 else ():
+            v, clear = s.line(m, s.res)
+            if clear:
+                hum.append(v)
+    out.append("strongest harmonic H%d %.0f dBc" % max(harm)[::-1] if harm else "no harmonics above the noise")
+    out.append("hum %.0f dBc" % max(hum) if hum else "")
+    return out
+
+
+def _images(d):
+    seen, any_ = [], False
+    for (fs,), s in _spectra(d, "images.csv", "fs"):
+        fs, any_ = _n(fs), True
+        for f in (k * fs + q * s.f0 for k in (1, 2, 3) for q in (-1, 1)) if fs else ():
+            v, clear = s.line(f, 3 * s.res)
+            if clear:
+                seen.append((v, f))
+    if not any_:
+        return []
+    return ["strongest image %.0f dBc at %.0f kHz" % (max(seen)[0], max(seen)[1] / 1000) if seen
+            else "no images above the noise"]
+
+
+def _jtest(d):
+    """Strongest thing within 3 kHz of the J-test's tone, 24-bit where there is one (the 16-bit signal
+    has lines of its own there). Closer than 16 bins is the FFT window's skirt."""
+    spec = _spectra(d, "jtest.csv", "fs", "bits")
+    bits = max((k[1] for k, _ in spec), default="")
+    lines, noise = [], []
+    for (_fs, b), s in spec:
+        if b != bits:
+            continue
+        near = [(y, f) for f, y in zip(s.f, s.y) if 16 * s.res < abs(f - s.f0) < 3000]
+        if near:
+            y, f = max(near)
+            noise.append(y)
+            if s.line(f, 2 * s.res)[1]:
+                lines.append((y, abs(f - s.f0)))
+    if not noise:
+        return []
+    if max(noise) > -80:
+        return ["J-test NOT CLEAN: up to %.0f dBc next to the tone" % max(noise)]
+    if lines and max(lines)[0] > -120:
+        return ["J-test: strongest line %.0f dBc, %.0f Hz from the tone" % max(lines)]
+    return ["J-test clean, nothing above %.0f dBc" % max(noise)]
+
+
+def _jitter(d):
+    rows = [r for r in _rows(d, "jitter.csv") if _n(r.get("sideband_dBc")) is not None]
+    seen = [(_n(r["rejection_dB"]), _n(r["fj_Hz"])) for r in rows if _n(r.get("rejection_dB")) is not None]
+    if seen:
+        return ["jitter on the input reduced by only %.0f dB at %.0f Hz" % min(seen) if min(seen)[0] < 10 else
+                "jitter on the input reduced by %.0f dB or more (least at %.0f Hz)" % min(seen)]
+    hidden = [_n(r.get("predicted_dBc")) - _n(r.get("floor_dBc")) for r in rows
+              if None not in (_n(r.get("predicted_dBc")), _n(r.get("floor_dBc")))]
+    return ["no jitter sidebands, input jitter reduced by at least %.0f dB" % min(hidden)] if hidden else []
+
+
+def _impulse(d):
+    """From the summary rows. Not the ringing frequency or the step's pre-shoot: those are unreliable."""
+    s = {}
+    for r in _rows(d, "impulse.csv"):
+        if r.get("kind") == "summary":
+            s.setdefault(r.get("x"), []).append((r.get("fs"), r.get("L"), r.get("R")))
+    kinds = {}
+    for fs, *lr in s.get("type", ()):
+        for v in lr:
+            if v:
+                kinds.setdefault(v.split(" (")[0], []).append(_khz(fs))
+    if not kinds:
+        return []
+    out = [next(iter(kinds)) + ("" if "ringing" in next(iter(kinds)) else " filter") if len(kinds) == 1 else "filter " + ", ".join(
+        "%s at %s" % (k, "/".join(dict.fromkeys(f))) for k, f in kinds.items())]
+    if any("INVERTED" in str(v).upper() for q in s.get("polarity", ()) for v in q[1:]):
+        out.append("polarity inverted")
+    ends = [v for q in s.get("ring_end_us", ()) for v in map(_n, q[1:]) if v is not None]
+    # how far down it could be followed: the script's own limit, 4x the noise but at most -60 dB
+    floor = [v for q in s.get("floor_dB", ()) for v in map(_n, q[1:]) if v is not None]
+    out.append("rings for %.2f ms%s" % (max(ends) / 1000, " (to %.0f dB)" % max(-60, max(floor) + 12)
+                                        if floor else "") if ends else "")
+    fr = [v for q in s.get("fr20k_dB", ()) for v in map(_n, q[1:]) if v is not None]
+    out.append("%+.1f dB at 20 kHz" % max(fr, key=abs) if fr else "")
+    return out
+
+
+def _signal(d, parts):
+    """The tests on the signal's fine structure, only as far as there is room in the line."""
+    out = [p for p in parts if p]
+    for test in (_impulse, _jitter, _jtest, _fft, _images):
+        if len(out) < MAX_PARTS:
+            out += [p for p in test(d) if p]
+    return out
+
+
+KINDS = {"dac": lambda d: _signal(d, _dac(d)), "analog": lambda d: _signal(d, _analog(d)), "adc": _adc,
+         "m51_jitter_fft": _fft}
 
 
 def from_dir(test, d, command=""):
@@ -242,8 +394,8 @@ def of_run(run, d):
     cmd = next((str(v) for k, v in run.get("meta") or [] if k == "Command"), "")
     try:
         return from_dir(run.get("test"), d, cmd)
-    except (KeyError, TypeError, ValueError):      # an odd old file must not hide the run
-        return ""
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        return ""                                  # an odd old file must not hide the run
 
 
 if __name__ == "__main__":                          # list them all: python headline.py
