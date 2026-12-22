@@ -40,6 +40,15 @@ audio device by *name* and look up its number at each run (the Apple dongle was 
 number would send full-scale tones to another output). The server adds `device_name` to `run.json` for the
 same reason. Current state and what's untested: `webui/HANDOFF.md`, kept up to date after each part.
 
+**Same day: pre-flight check and result headlines.** `preflight.py`: before `all`/`thdn`, `dac_test`,
+`analog_test` and `adc_test` run `check` at every rate plus one THD+N reading at the check level, and stop
+(exit code 3, status "stopped", generator muted) on no signal/lock, < 0.3 V at 0 dBFS, a channel 20 dB
+down, THD+N > −40 dB, DC > 0.1 V, analog gain < −30 dB; `--no-preflight` overrides. Replayed on the old
+runs' `check.csv` it stops every known-bad one (dongle smear, 81–99 mV laptop, unlocked Elektor with 2.7 V
+DC) and passes the good ones. `thdn` alone now also gets S/N, since `check` gives it the full-scale level.
+`headline.py` builds the one-line result from a run's CSVs, so old runs have one too. **New on the wire:
+only the extra THD+N reading in `check`; not yet run live.**
+
 ## Results folders and reports (2026‑09‑24)
 
 Every measurement script now writes **one folder per run**, `results/<test>/<label>_<YYYYMMDD-HHMMSS>/`,

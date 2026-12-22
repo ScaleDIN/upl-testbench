@@ -11,19 +11,23 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 - Device tiles, saved setups (`setups.py`), "Run again" on past runs, "Advanced" folding in the forms:
   tested with dry runs, by script and in the browser.
 
+- Pre-flight check before `all`/`thdn` (`preflight.py`) and one-line results (`headline.py`): tested on the
+  old runs' data, on simulated faulty devices and in the browser.
+
 ## In progress
 - Nothing.
 
 ## Not tested on the real UPL
 - Everything on this branch. First: run a short `check`, press Stop partway, and confirm on the UPL's
   screen that the generator is muted (`graceful_stop.py` sends the mute).
+- Pre-flight: run `thdn` on a good DAC (should say "pre-flight: OK"), then with the volume turned down
+  (should stop). The limits come from past runs and may need adjusting.
 - `measurements/adc_test.py` has never run live.
 - The AI prompts have not been tried with a real AI's reply.
 
 ## Suggested next, not decided
-- Quick connection and level check before a long run.
-- One-line results in the run history for DAC and analog runs (`rep.headline` is never set there), then
-  comparing two runs.
+- Comparing two runs side by side.
+- One-line results for impulse, FFT, J-test and filter runs, which have none.
 
 ## Practical
 - Python: `%LOCALAPPDATA%\Python\bin\python.exe`. Start with `python -m webui --open`.

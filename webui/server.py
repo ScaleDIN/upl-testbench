@@ -54,6 +54,8 @@ import devices  # noqa: E402
 import guided  # noqa: E402
 import ai  # noqa: E402
 import setups  # noqa: E402
+import headline  # noqa: E402
+import preflight  # noqa: E402
 
 try:
     import wizard as wizard_mod  # noqa: E402
@@ -209,7 +211,8 @@ class Runner:
         self.proc = None
         self.lines = []
         self.partial = ""
-        self.status = "idle"      # idle | running | complete | failed | interrupted | error
+        self.status = "idle"      # idle | running | complete | failed | interrupted | error |
+                                  # stopped (by the script's own pre-flight check)
         self.stopping = False
         self.started = 0.0
         self.ended = 0.0
@@ -219,11 +222,12 @@ class Runner:
         self.subs = []            # SSE queues
         self.stop_file = ""
         self.device_name = ""
+        self.request = None       # what was asked for, to run it again anyway
 
     def busy(self):
         return self.status == "running"
 
-    def start(self, argv, title, device_name=""):
+    def start(self, argv, title, device_name="", request=None):
         with self.lock:
             if self.busy():
                 return False
@@ -236,6 +240,7 @@ class Runner:
             self.argv = argv
             self.title = title
             self.device_name = device_name
+            self.request = request
             self.result_href = None
             self.subs = []
             self.stop_file = os.path.join(tempfile.gettempdir(),
@@ -277,7 +282,8 @@ class Runner:
             if self.device_name and self.result_href:
                 _record_device(self.result_href, self.device_name)
             self.status = ("interrupted" if self.stopping and code != 0 else "error" if code is None
-                           else "complete" if code == 0 else "failed")
+                           else "complete" if code == 0 else "stopped" if code == preflight.EXIT
+                           else "failed")
             self.ended = time.time()
             for q in self.subs:
                 q.put(None)       # sentinel: done
@@ -331,6 +337,20 @@ class Runner:
         self._push("line", "# stop requested: waiting for the current reading to finish")
         # then end its input, in case it is sitting at a prompt
         threading.Timer(1.0, lambda: _close_quietly(p.stdin)).start()
+
+    def outcome(self):
+        """What the page needs once a run is over."""
+        r = {"status": self.status, "result_href": self.result_href, "headline": ""}
+        if self.result_href:
+            d = os.path.join(RESULTS, os.path.dirname(self.result_href))
+            try:
+                with open(os.path.join(d, "run.json"), encoding="utf-8") as f:
+                    r["headline"] = headline.of_run(json.load(f), d)
+            except (OSError, ValueError):
+                pass
+        if self.status == "stopped":
+            r["request"] = self.request
+        return r
 
     def snapshot(self):
         with self.lock:
@@ -433,6 +453,7 @@ def list_runs(limit=200):
     specs = {c["id"]: c["spec"] for c in catalogue() if c["spec"].get("ok")}
     for r in runs:
         r["again"] = setups.from_run(r, specs)
+        r["headline"] = headline.of_run(r, os.path.join(RESULTS, os.path.dirname(r["href"])))
     return runs
 
 
@@ -602,7 +623,10 @@ class Handler(BaseHTTPRequestHandler):
             if any(o["dest"] == "label" for o in cat["spec"].get("options", [])):
                 args["label"] = body["label"]
         argv = build_argv(cat, body.get("sub"), args, conn)
-        if not RUNNER.start(argv, cat["title"] + (" / " + body["sub"] if body.get("sub") else ""), name):
+        request = {"test": cat["id"], "sub": body.get("sub"), "args": body.get("args") or {},
+                   "label": body.get("label") or "", "device_name": name}
+        if not RUNNER.start(argv, cat["title"] + (" / " + body["sub"] if body.get("sub") else ""), name,
+                            request):
             self._send(409, {"error": "a run is already in progress"}); return
         self._send(200, {"ok": True})
 
@@ -679,8 +703,7 @@ class Handler(BaseHTTPRequestHandler):
                 except queue.Empty:
                     self.wfile.write(b": ping\n\n"); self.wfile.flush(); continue
                 if item is None:
-                    done = {"status": RUNNER.status, "result_href": RUNNER.result_href}
-                    self.wfile.write(("event: done\ndata: %s\n\n" % json.dumps(done)).encode()); self.wfile.flush()
+                    self.wfile.write(("event: done\ndata: %s\n\n" % json.dumps(RUNNER.outcome())).encode()); self.wfile.flush()
                     break
                 ev = "" if item[0] == "line" else "event: partial\n"
                 self.wfile.write(("%sdata: %s\n\n" % (ev, json.dumps(item[1]))).encode()); self.wfile.flush()

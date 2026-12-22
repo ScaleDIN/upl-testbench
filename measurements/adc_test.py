@@ -32,6 +32,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from upl_capture import connect, DryRunUPL  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
+import preflight  # noqa: E402
 from audio_tests import analyze_tone  # noqa: E402  (pure-numpy single-tone analysis)
 
 STD_RATES = [44100, 48000, 88200, 96000]
@@ -132,6 +133,8 @@ def do_check(gen, args, rep, fs):
                      _fmt(r["THD_dB"], 1, " dB"), _fmt(r["THDN_dB"], 1, " dB")])
     rep.table(["Channel", "Level", "Frequency", "THD", "THD+N"], rows,
               title="Quick check @ %d Hz (%s)" % (fs, mode))
+    rep.csv("check_%d.csv" % fs, ["channel", "level_dBFS", "freq_Hz", "THD_dB", "THDN_dB"],
+            [(c + 1, r["level_dBFS"], r["f0_Hz"], r["THD_dB"], r["THDN_dB"]) for c, r in enumerate(rr)])
     lv = rr[0]["level_dBFS"]
     if lv > -0.5:
         rep.info("WARNING @ %d" % fs, "input near clipping (%.1f dBFS) - lower --vin" % lv)
@@ -139,6 +142,8 @@ def do_check(gen, args, rep, fs):
         rep.info("note @ %d" % fs, "input low (%.1f dBFS) - raise --vin for best THD+N" % lv)
     if len(rr) == 2:
         rep.info("L-R balance @ %d Hz" % fs, _fmt(rr[0]["level_dBFS"] - rr[1]["level_dBFS"], 3, " dB"))
+    return preflight.adc([r["level_dBFS"] for r in rr], [r["f0_Hz"] for r in rr],
+                         [r["THDN_dB"] for r in rr], fs)
 
 
 def do_fr(gen, args, rep, fs):
@@ -178,12 +183,14 @@ def do_thdn(gen, args, rep, fs):
 def do_noise(gen, args, rep, fs):
     gen.mute()
     x, mode = record(args.device, fs, max(1.0, args.dwell * 2), 2, args.bits, args.dry_run, 0.0)
-    rows = []
+    rows, raw = [], []
     for c in range(x.shape[1]):
         ch = x[:, c] - np.mean(x[:, c])
         rms = float(np.sqrt(np.mean(ch ** 2)))
         dbfs = 20 * np.log10(rms / (1.0 / np.sqrt(2)) + 1e-30)
         rows.append(["CH%d" % (c + 1), _fmt(dbfs, 1, " dBFS"), _fmt(-dbfs, 1, " dB")])
+        raw.append((c + 1, dbfs))
+    rep.csv("noise_%d.csv" % fs, ["channel", "noise_dBFS"], raw)
     rep.table(["Channel", "Idle noise", "Dynamic range (est.)"], rows,
               title="Noise floor @ %d Hz (%s)" % (fs, mode))
 
@@ -250,6 +257,7 @@ def main():
     p.add_argument("--stop", type=float, default=20000.0, help="fr/thdn: stop frequency")
     p.add_argument("--points", type=int, default=31, help="fr: number of points")
     p.add_argument("--no-reset", action="store_true", help="skip the initial *RST")
+    preflight.add_arg(p)
     add_output_args(p, default_label="adc")
     sub = p.add_subparsers(dest="test", required=True)
     for name in MEAS:
@@ -269,11 +277,23 @@ def main():
         rep.info("Recorder", "input #%s, %d-bit, rates %s" % (a.device, a.bits, ",".join(map(str, rates))))
         if not a.no_reset:
             gen.reset()
-        for fs in rates:
+        go = True
+        if a.test in preflight.WHEN:                 # check every rate first
+            stops, notes = [], []
+            for fs in rates:
+                rep.heading("%d Hz" % fs)
+                s, n = do_check(gen, a, rep, fs)
+                stops += s
+                notes += n
+            go = preflight.decide(rep, print, (list(dict.fromkeys(stops)), list(dict.fromkeys(notes))), a)
+            tests = [t for t in tests if t != "check"]
+        for fs in rates if go else []:
             rep.heading("%d Hz" % fs)
             for t in tests:
                 MEAS[t](gen, a, rep, fs)
         gen.mute()
+    if rep.status == "stopped":
+        sys.exit(preflight.EXIT)
 
 
 if __name__ == "__main__":

@@ -61,6 +61,17 @@ generates the digital stream itself.
   recorded only a number opens in the form so you can pick the device.
 - Long forms show the usual options; the rest are under **Advanced**.
 
+## Before a long test, and afterwards
+
+- **Pre-flight check.** `all` and `thdn` (DAC, analog and ADC tests) first measure level, frequency, DC
+  and THD+N at every sample rate, and stop if the rest would be wasted: no signal, no lock, volume left
+  down, a missing channel, heavy distortion, or DC on the output. The page says what to fix and offers
+  **Check again**, **Change settings** and **Run anyway** (`--no-preflight`). The same check runs from the
+  command line; the limits are at the top of `../preflight.py`.
+- **Result in one line.** Finished runs show their main figures above the output, in the run history and
+  in `results/index.html`, old runs included. Figures are the worse channel; a range means the sample
+  rates differ. Impulse, FFT-only and similar runs have no line. `python headline.py` lists them all.
+
 ## Not sure what to run? Ask your AI
 
 No API key, and nothing is sent anywhere: you copy a prompt into any AI and paste its reply back.
@@ -112,6 +123,8 @@ Two ways, both producing an ordinary `measurements/<name>.py`:
   stdout over Server-Sent Events, serves `results/` read-only, saves the connection. Refuses requests
   that don't come from this page, since it runs scripts.
 - `setups.py` — saved setups, finding an audio device by name, and reading a past run's command.
+- `../headline.py` — a run's one-line result, read from its CSV files.
+- `../preflight.py` — the go/no-go rules before a long test.
 - `ai.py` — the two AI prompts, and the check of the AI's plan.
 - `../graceful_stop.py` — how a script started here is stopped between instrument transfers.
 - `introspect.py` + `_introspect_boot.py` — read a script's `argparse` tree **without editing the

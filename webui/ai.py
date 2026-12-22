@@ -21,7 +21,7 @@ SELFTEST = "upl_selftest.py"
 SKIP_TESTS = {"measurements/dac_oneshot.py"}         # asks its own questions; dac_test does the work
 # set by the UI, or plumbing an AI has no business choosing
 SKIP_OPTS = {"port", "upl_port", "baud", "timeout", "outdir", "label", "output", "state_file",
-             "stay_remote", "dry_run", "zip", "dut_spec", "no_reset"}
+             "stay_remote", "dry_run", "no_preflight", "zip", "dut_spec", "no_reset"}
 MAX_STEPS = 10
 MAX_SUMMARY = 30000
 

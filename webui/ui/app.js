@@ -274,7 +274,7 @@
     if (ES) { ES.close(); ES = null; }
     clearInterval(CLK);
     $('runtitle').textContent = title;
-    setStatus('running'); stopButtons(true, false); $('askrow').style.display = 'none';
+    setStatus('running'); stopButtons(true, false); $('askrow').style.display = 'none'; $('runresult').style.display = 'none';
     const out = $('runout'), t0 = Date.now() - elapsed * 1000;
     const tick = () => { $('runclock').textContent = K.clock((Date.now() - t0) / 1000, true); };
     tick(); CLK = setInterval(tick, 1000);
@@ -300,6 +300,7 @@
       clearTimeout(ask); clearInterval(CLK);
       setStatus(d.status || 'complete'); stopButtons(false, false); $('askrow').style.display = 'none';
       es.close(); ES = null;
+      showResult(d);
       if (d.result_href) {
         const href = '/results/' + d.result_href;
         $('reportlink').href = href; $('reportlink').style.display = '';
@@ -308,6 +309,19 @@
       }
       loadRuns();
     });
+  }
+  // the finished run in one line; a run its pre-flight check stopped can be started anyway
+  function showResult(d) {
+    const box = $('runresult');
+    if (!d.headline) return;
+    box.className = d.status; box.textContent = d.headline; box.style.display = '';
+    if (!d.request) return;
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const again = (b, extra) => startRun(Object.assign({}, d.request, { args: Object.assign({}, d.request.args, extra) })).then((err) => { if (err) flash(b, err); });
+    button(bar, 'Check again', (b) => again(b, {}));
+    button(bar, 'Change settings', () => openInForm(d.request.test, d.request.sub, d.request.args, d.request.label, d.request.device_name), 'hbtn');
+    button(bar, 'Run anyway', (b) => again(b, { no_preflight: true }), 'hbtn');
+    box.appendChild(bar);
   }
   // Stop asks the script to finish its current reading; only then is Force stop offered
   function stopButtons(running, stopping) {
@@ -339,7 +353,7 @@
         const st = (r.status || '').replace('complete', 'complete');
         a.innerHTML = '<span class="st ' + K.esc(st) + '">' + K.esc(st) + '</span> <span class="rt">' + K.esc(r.label || r.test) + '</span>'
           + '<div class="rh">' + K.esc((r.test || '') + ' · ' + (r.started || '')) + '</div>'
-          + (r.headline ? '<div class="rh">' + K.esc(r.headline) + '</div>' : '');
+          + (r.headline ? '<div class="rh res">' + K.esc(r.headline) + '</div>' : '');
         const row = document.createElement('div'); row.className = 'run'; row.appendChild(a);
         const x = document.createElement('button'); x.className = 'hbtn'; x.textContent = 'Explain with AI';
         x.title = 'Copies this result as a prompt; paste it into any AI';

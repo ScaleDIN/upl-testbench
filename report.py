@@ -43,6 +43,8 @@ import re
 import sys
 import time
 
+import headline as _headline
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(ROOT, "results")
 
@@ -176,6 +178,13 @@ class Run:
         p = os.path.join(self.dir, name)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         return p
+
+    def stop(self, reasons):
+        """The script decided not to go on (preflight.py). Whatever was measured is kept."""
+        self.status = "stopped"
+        self.headline = "Not started: " + " ".join(reasons)
+        self.note("The pre-flight check stopped this run before the long test. " + " ".join(reasons),
+                  warn=True)
 
     def info(self, key, value):
         """A line in the report's 'Run details' block (instrument, DUT, settings)."""
@@ -347,6 +356,8 @@ class Run:
         if self._fp:
             self._fp.close()
             self._fp = None
+        self.headline = _headline.of_run({"test": self.test, "headline": self.headline,
+                                          "meta": self.meta}, self.dir) or None
         if os.path.exists(os.path.join(self.dir, "summary.txt")) and                 not any(f == "summary.txt" for f, _ in self.files):
             self.files.insert(0, ("summary.txt", "everything the script printed"))
         with open(self.path("report.html"), "w", encoding="utf-8") as fp:
@@ -399,6 +410,7 @@ def write_index():
                     r = json.load(fp)
             except (OSError, ValueError):
                 continue
+            r["headline"] = _headline.of_run(r, dirpath)      # runs from before headlines existed
             r["href"] = os.path.relpath(os.path.join(dirpath, "report.html"), RESULTS).replace(os.sep, "/")
             runs.append(r)
     runs.sort(key=lambda r: r.get("started", ""), reverse=True)
