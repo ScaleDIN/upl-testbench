@@ -2,12 +2,20 @@
 
 Where the work stands, for picking it up in a new session. How it works: `README.md` here. Hardware: `../SERPA_PERIF.md`.
 
-**Updated:** 2026-12-22 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
+**Updated:** 2026-12-23 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
 
-**Committed and pushed** to `master` (2026-12-23).
+**Committed and pushed** to `master` up to 5d5ea5a (2026-12-23); adapter rev B after that.
 
 ## Next
+0. **Adapter rev B, waiting for parts.** Pi and Olimex board plug on face down; the user wants the Pi's USB and LAN sockets reachable (right edge, plenty of room there and
+   behind the adapter). Details, chosen parts and what to measure: `fpga/adapter/README.md`. **Don't order the adapter before:**
+   a) the paper template fits the original board, the ISA socket and a Pi laid on it face down (Pi dimensions were typed in from memory);
+   b) `fpga/SPEEDTEST.md` passes on the real boards;
+   c) the gap of an Olimex header in its 1.27 mm socket is measured, its headers have no plastic wall, and the parts outside the openings are lower than the gap;
+   d) the tall Pi header is measured: pins out of the frame by 2.3 mm or more, and the Pi's height, which sets the spacers.
+   If a height is wrong: change `CUTS` in `place.py`, run `assign.py` only if a socket or an opening moved, then `PYTHON=py sh build.sh` (about 1.5 minutes).
+   The 40-way ribbon cables are no longer needed for it.
 1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
    the VGA callbacks; profile again first.
 2. The FPGA logic is written and simulated (`fpga/README.md`). The firmware runs through it (`--fpga sim`).
@@ -21,7 +29,7 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 - **The UPL's own video BIOS runs** (`--vbios`) and the screen goes through the simulated FPGA to a second display (`--screen upl`), identical
   (2026-12-23). To save SPI time: skip screen memory reads that aren't followed by a write.
 - **Adapter compared with R&S's drawings** (Service Manual Vol. 2): slot X6, pin for pin.
-- **Adapter board rev A drawn** (2026-12-23): schematic, 4-layer board, order files, all made by `fpga/adapter/build.sh`. KiCad finds no errors. Not built.
+- **Adapter board rev B drawn** (2026-12-23; both boards plug on face down, heights still to be measured, see its README): schematic, 4-layer board, order files, all made by `fpga/adapter/build.sh`. KiCad finds no errors. Not built.
 - **Speed test** for a Pi and a bare Olimex board: simulated only.
 - **BIOS and video BIOS saved** from the real UPL over GPIB, MD5 checked: `results/BIOS` (details in `fpga/README.md`).
 - **`.BAS` macros run** (`--basic`): R&S's DOS drivers are loaded and run. `bench.py --basic` right, also with `--fpga sim`.

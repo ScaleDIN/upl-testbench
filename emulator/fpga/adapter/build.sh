@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"; mkdir -p out
 KB=${KICAD_BIN:-"/c/Program Files/KiCad/10.0/bin"}; PY=${PYTHON:-python3}
-"$PY" make_sch.py
+"$PY" make_sch.py; "$PY" make_pcf.py
 "$KB/kicad-cli" sch erc upl_adapter.kicad_sch -o out/erc.json --format json --severity-all > /dev/null
 "$KB/kicad-cli" sch export netlist upl_adapter.kicad_sch -o out/upl.net --format kicadsexpr > /dev/null
 "$KB/python" make_pcb.py

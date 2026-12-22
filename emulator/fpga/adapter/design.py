@@ -68,35 +68,26 @@ res("4k7", "buf_on", "Q1_B", "ctl"); res("10k", "Q1_B", GND, "ctl"); res("4k7", 
 # ---- 14.318 MHz for the slot
 part("X1", "Oscillator:CXO_DIP14", "14.31818 MHz 5 V", "Oscillator:Oscillator_DIP-14", {1: None, 7: GND, 8: "OSC_OUT", 14: V5}, "ctl")
 
-# ---- FPGA board: three 40-way 1.27 mm ribbons, and the 10-way programming connector
-HDR = {"J2": ("EXT1", ["U1", "U3", "U4"]), "J3": ("EXT2", ["U8", "U5", "U6"]), "J4": ("EXT3", ["U7", "U9", "U2"])}
-STROBES = {"ior_n", "iow_n", "memr_n", "memw_n", "bale", "bclk", "dack6_n", "aen", "resetdrv", "buf_on"}  # nothing busy beside them in the ribbon
-PINS, GUARD = {}, []                     # FPGA net -> ball; unused header pins, driven low as screens
+# ---- FPGA board: plugged on face down, three 2x20 sockets with 1.27 mm pitch; the 10-way programming connector stays on a short cable
+HDR = {"J2": "EXT1", "J3": "EXT2", "J4": "EXT3"}
+# header pin -> signal, chosen by assign.py for short tracks
+from header_use import USE
+PINS, GUARD = {}, []                     # FPGA net -> ball; unused header pins, driven low
 def fpga_side(ref):
     p = C[ref]["pins"]
     if ref in ("U1", "U2"): o = [21 - i for i in range(8)]
     elif ref in ("U8", "U9"): o = [18 - i for i in range(8)]
     else: o = [9 - i for i in range(8)]
     return [p[k] for k in o if p[k] not in (None, GND)]
-seen = set()
-for j, (ext, chips) in HDR.items():
-    want = [n for u in chips for n in fpga_side(u) if not (n in seen or seen.add(n))]
-    if j == "J2": want = ["sd_rd"] + want
-    if j == "J4": want = want + ["buf_on"]
-    pins = sorted(EXT[ext]); extra = len(want) - sum(k & 1 for k in pins); use, k = {}, 7
-    # odd pins in order; an even pin only between two signals that may have neighbours
-    i = 0
-    for k in pins:
-        if i == len(want): break
-        if k & 1: use[k] = want[i]; i += 1
-        elif extra > 0 and k - 1 in use and use[k - 1] not in STROBES and want[i] not in STROBES and (i + 1 == len(want) or want[i + 1] not in STROBES): use[k] = want[i]; i += 1; extra -= 1
-    assert i == len(want), (j, i, len(want))
-    p = {1: V5, 2: GND, 3: V33, 4: GND, 5: V33, 6: None, 8: GND}
-    for k in pins:
-        p[k] = use.get(k)
-        if k in use: PINS[use[k]] = EXT[ext][k][1]
+SIGNALS = {n for u in ("U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9") for n in fpga_side(u)} | {"sd_rd", "buf_on"}
+for j, ext in HDR.items():
+    p = {1: V5, 2: GND, 3: V33, 4: GND, 5: V33, 6: None, 8: GND}             # 6: 100 MHz from the Olimex board, left open
+    for k in sorted(EXT[ext]):
+        p[k] = USE.get((ext, k))
+        if p[k]: PINS[p[k]] = EXT[ext][k][1]
         else: GUARD.append(EXT[ext][k][1])
-    part(j, "Connector_Generic:Conn_02x20_Odd_Even", "FPGA board " + ext, "upl:Header_2x20_P1.27mm", p, "fpga")
+    part(j, "Connector_Generic:Conn_02x20_Odd_Even", "FPGA board " + ext, "Connector_PinSocket_1.27mm:PinSocket_2x20_P1.27mm_Vertical", p, "fpga")
+assert set(PINS) == SIGNALS or not USE, SIGNALS ^ set(PINS)
 part("J5", "Connector_Generic:Conn_02x05_Odd_Even", "FPGA board PGM1", "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical",
      {1: None, 2: GND, 3: "attn", 4: "spi_cs_n", 5: "cdone", 6: "creset", 7: "spi_miso", 8: "FPGA_MOSI", 9: "FPGA_SCK", 10: "flash_cs_n"}, "fpga")
 
@@ -104,7 +95,7 @@ part("J5", "Connector_Generic:Conn_02x05_Odd_Even", "FPGA board PGM1", "Connecto
 pi = {k: None for k in range(1, 41)}
 for k in (6, 9, 14, 20, 25, 30, 34, 39): pi[k] = GND
 pi.update({2: "+5V_PI", 4: "+5V_PI", 12: "BUZZ", 16: "attn", 18: "creset", 19: "PI_MOSI", 21: "spi_miso", 22: "cdone", 23: "PI_SCK", 24: "PI_CE0", 26: "PI_CE1"})
-part("J6", "Connector_Generic:Conn_02x20_Odd_Even", "Computer board (Pi header)", "Connector_IDC:IDC-Header_2x20_P2.54mm_Vertical", pi, "pi")
+part("J6", "Connector_Generic:Conn_02x20_Odd_Even", "Computer board (Pi header)", "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical", pi, "pi")
 res("33", "PI_MOSI", "FPGA_MOSI", "pi"); res("33", "PI_SCK", "FPGA_SCK", "pi")
 J3P = "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm"
 part("JP2", "Jumper:SolderJumper_3_Bridged12", "FPGA select: CE1 / CE0", J3P, {1: "PI_CE1", 2: "spi_cs_n", 3: "PI_CE0"}, "pi")

@@ -3,6 +3,7 @@
 //   router pads.txt tracks.txt
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -34,7 +35,8 @@ void stamp(Net &n) {
 }
 void unstamp(Net &n) { for (int l = 0; l < 2; l++) for (int c : n.cT[l]) occT[l][c]--; for (int c : n.cV) occV[c]--; n.paths.clear(); for (int l = 0; l < 2; l++) n.cT[l].clear(); n.cV.clear(); }
 vector<float> dist; vector<int> from, seen; int run = 0;
-double pf = 0.5; double planeX1, planeX2;
+double pf = 0.5; int planeOf;              // 0 GND, 1 +5V, 2 +5V_PI (right of x = 57, above y = 84; must agree with make_pcb.py)
+bool planeHere(double x, double y) { bool pi = (x > 57 && y < 84) || (x > 62 && y < 18), edge = (x > 55 && x < 58 && y < 85.5 && y > 16) || (y > 82.6 && y < 85.4 && x > 55) || (x > 60 && x < 63 && y < 19); if (!planeOf) return x > 1 && x < 144; return !edge && pi == (planeOf == 2); }
 bool freeT(int l, int c, int id) { int o = padT[l][c]; return o == 0 || o == id; }
 bool freeV(int c, int id) { int o = padV[c]; return o == 0 || o == id; }
 bool search(Net &n, vector<Item> &src, const vector<char> *goal[2], int gx1, int gy1, int gx2, int gy2, vector<Item> &path) {
@@ -50,14 +52,14 @@ bool search(Net &n, vector<Item> &src, const vector<char> *goal[2], int gx1, int
         int x = c % NX, y = c / NX;
         for (int k = 0; k < 8; k++) { int X = x + DX[k], Y = y + DY[k]; if (X < 5 || Y < 5 || X > NX - 6 || Y > NY - 6) continue; int e = at(X, Y); if (!freeT(l, e, n.id)) continue;
             float step = k < 4 ? 1 : 1.414f; if (l == 0 ? DX[k] == 0 : DY[k] == 0) step *= 1.35f; push(l * N + e, d + step * (1 + hist[l][e]) + step * pf * occT[l][e], s); }
-        int o = 1 - l; if (freeV(c, n.id) && freeT(o, c, n.id) && (!n.plane || (x * G > planeX1 && x * G < planeX2))) push(o * N + c, d + (n.plane ? 3 : 14) + 8 * pf * occV[c] + 4 * (hist[0][c] + hist[1][c]), s);
+        int o = 1 - l; if (freeV(c, n.id) && freeT(o, c, n.id) && (!n.plane || planeHere(x * G, y * G))) push(o * N + c, d + (n.plane ? 3 : 14) + 8 * pf * occV[c] + 4 * (hist[0][c] + hist[1][c]), s);
     }
     return false;
 }
 int main(int ac, char **av) {
     FILE *f = fopen(av[1], "r"); char a[64], b[64], n[128]; Pad p; while (fscanf(f, "%63s %63s %127s %lf %lf %lf %lf %d %d %d", a, b, n, &p.x, &p.y, &p.w, &p.h, &p.th, &p.np, &p.round) == 10) { p.ref = a; p.num = b; p.net = n; if (!ids.count(p.net)) { names.push_back(p.net); ids[p.net] = names.size(); } p.id = p.net == "-" ? -1 : ids[p.net]; P.push_back(p); } fclose(f);
     for (int l = 0; l < 2; l++) { padT[l].assign(N, 0); occT[l].assign(N, 0); hist[l].assign(N, 0); } padV.assign(N, 0); occV.assign(N, 0); for (auto &m : mark) m.assign(N, 0); dist.assign(2 * N, 0); from.assign(2 * N, 0); seen.assign(2 * N, 0);
-    for (auto &p : P) { double extra = p.np ? (p.w > 3.9 ? 3.2 : 2.0) : 0; int id = p.np ? -1 : p.id;       // room for screw heads and spacers
+    for (auto &p : P) { double extra = p.ref == "CUT" ? 0.35 : p.np ? (p.w > 3.9 ? 3.2 : 2.0) : 0; int id = p.np ? -1 : p.id;       // room for screw heads and spacers
         for (int l = 0; l < 2; l++) if (l == 0 || p.th) block(padT[l], p, TW / 2 + CL + extra, id); block(padV, p, VD / 2 + CL + extra, id);
         if (!p.np) block(padV, p, p.th ? 0.45 : 0.32, -1); }                                                  // no via in or touching a pad
     map<int, Net> nets; for (size_t i = 0; i < P.size(); i++) if (P[i].id > 0 && P[i].net.compare(0, 11, "unconnected")) { auto &t = nets[P[i].id]; t.id = P[i].id; t.name = P[i].net; t.pads.push_back(i); }
@@ -67,14 +69,15 @@ int main(int ac, char **av) {
     vector<char> goalv[2]; goalv[0].assign(N, 0); goalv[1].assign(N, 0); const vector<char> *goal[2] = {&goalv[0], &goalv[1]}; int fails = 0;
     auto cells = [&](int i) { vector<Item> o; auto &p = P[i]; int X = lround(p.x / G), Y = lround(p.y / G); o.push_back({0, X, Y}); if (p.th) o.push_back({1, X, Y}); return o; };
     auto route = [&](Net &t) { vector<int> left = t.pads;
-        if (t.plane) { planeX1 = t.name == "+5V_PI" ? 56 : 1; planeX2 = t.name == "+5V" ? 54 : 144; for (int i : left) if (!P[i].th) { vector<Item> s = cells(i), path; if (search(t, s, goal, 0, 0, 0, 0, path)) t.paths.push_back(path); else { fails++; printf("no plane via for %s.%s\n", P[i].ref.c_str(), P[i].num.c_str()); } } return; }
+        if (t.plane) { planeOf = t.name == "+5V_PI" ? 2 : t.name == "+5V" ? 1 : 0; for (int i : left) if (!P[i].th) { vector<Item> s = cells(i), path; if (search(t, s, goal, 0, 0, 0, 0, path)) t.paths.push_back(path); else { fails++; printf("no plane via for %s.%s\n", P[i].ref.c_str(), P[i].num.c_str()); } } return; }
         vector<Item> tree = cells(left[0]); double cx = P[left[0]].x, cy = P[left[0]].y; left.erase(left.begin());
         while (left.size()) { int bi = 0; double bd = 1e9; for (size_t k = 0; k < left.size(); k++) for (auto &q : tree) { double d = fabs(q.x * G - P[left[k]].x) + fabs(q.y * G - P[left[k]].y); if (d < bd) bd = d, bi = k; }
             int i = left[bi]; left.erase(left.begin() + bi); auto g = cells(i); for (auto &q : g) goalv[q.l][at(q.x, q.y)] = 1; vector<Item> path; bool ok = search(t, tree, goal, g[0].x, g[0].y, g[0].x, g[0].y, path); for (auto &q : g) goalv[q.l][at(q.x, q.y)] = 0;
             if (!ok) { fails++; printf("no way for %s to %s.%s\n", t.name.c_str(), P[i].ref.c_str(), P[i].num.c_str()); } else { t.paths.push_back(path); tree.insert(tree.end(), path.begin(), path.end()); for (auto &q : g) tree.push_back(q); } } };
-    int it = 0; for (; it < 60; it++) { fails = 0; int again = 0;
-        for (Net *t : L) { bool bad = it == 0; if (!bad) { for (auto &p : t->paths) { for (size_t i = 0; i < p.size() && !bad; i++) { int c = at(p[i].x, p[i].y); if (occT[p[i].l][c] > 1) bad = true; if (i && p[i].l != p[i - 1].l && occV[c] > 1) bad = true; } } } if (!bad) continue; again++; if (it) unstamp(*t); route(*t); stamp(*t); }
-        long over = 0; for (Net *t : L) for (auto &p : t->paths) for (size_t i = 0; i < p.size(); i++) { int c = at(p[i].x, p[i].y); bool v = i && p[i].l != p[i - 1].l && occV[c] > 1; if (occT[p[i].l][c] > 1 || v) { over++; hist[p[i].l][c] += 0.4f; if (v) hist[1 - p[i].l][c] += 0.4f; } }
+    int it = 0; vector<int> hot; for (; it < 100; it++) { fails = 0; int again = 0; bool wide = it >= 20 && it % 8 == 0; if (wide) pf = 3;     // stuck: take up the neighbours too
+        for (Net *t : L) { bool bad = it == 0; if (!bad) { for (auto &p : t->paths) { for (size_t i = 0; i < p.size() && !bad; i++) { int c = at(p[i].x, p[i].y); if (occT[p[i].l][c] > 1) bad = true; if (i && p[i].l != p[i - 1].l && occV[c] > 1) bad = true; } } } if (!bad && wide) for (auto &p : t->paths) for (auto &i : p) for (int h : hot) if (abs(i.x - h % NX) < 25 && abs(i.y - h / NX) < 25) { bad = true; goto near; }
+            near: if (!bad) continue; again++; if (it) unstamp(*t); route(*t); stamp(*t); }
+        long over = 0; hot.clear(); for (Net *t : L) for (auto &p : t->paths) for (size_t i = 0; i < p.size(); i++) { int c = at(p[i].x, p[i].y); bool v = i && p[i].l != p[i - 1].l && occV[c] > 1; if (occT[p[i].l][c] > 1 || v) { over++; if (hot.empty() || abs(hot.back() % NX - c % NX) + abs(hot.back() / NX - c / NX) > 8) hot.push_back(c); hist[p[i].l][c] += 0.4f; if (v) hist[1 - p[i].l][c] += 0.4f; } }
         printf("round %d: %d nets routed, %ld places shared, %d impossible\n", it, again, over, fails); fflush(stdout); pf = min(pf * 1.5, 60.); if (!over) break; }
     f = fopen(av[2], "w"); double len = 0; int vias = 0; for (Net *t : L) for (auto &p : t->paths) { size_t i = 0; while (i + 1 < p.size()) { if (p[i + 1].l != p[i].l) { fprintf(f, "V %s %.3f %.3f\n", t->name.c_str(), p[i].x * G, p[i].y * G); vias++; i++; continue; }
         size_t j = i + 1; int dx = p[j].x - p[i].x, dy = p[j].y - p[i].y; while (j + 1 < p.size() && p[j + 1].l == p[j].l && p[j + 1].x - p[j].x == dx && p[j + 1].y - p[j].y == dy) j++; fprintf(f, "T %s %d %.3f %.3f %.3f %.3f\n", t->name.c_str(), p[i].l, p[i].x * G, p[i].y * G, p[j].x * G, p[j].y * G); len += hypot(p[j].x - p[i].x, p[j].y - p[i].y) * G; i = j; } }

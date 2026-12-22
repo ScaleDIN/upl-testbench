@@ -1,6 +1,8 @@
-# Adapter board, rev A (never built)
+# Adapter board, rev B (never built)
 
-Replaces the UPL's CPU board: an ISA slot for the riser, level shifters, and places for a Raspberry Pi and an Olimex iCE40HX8K-EVB.
+Replaces the UPL's CPU board: an ISA slot for the riser, level shifters, and sockets for a Raspberry Pi and an Olimex iCE40HX8K-EVB,
+both plugged on **face down** (rev A had them on ribbon cables).
+**Measure the parts under "Measure before ordering" first.**
 **Run `../SPEEDTEST.md` before ordering.** Then check the paper template against the original board.
 
 ![The board, parts side](board.png)
@@ -12,13 +14,17 @@ Replaces the UPL's CPU board: an ISA slot for the riser, level shifters, and pla
 | `upl_adapter_gerbers.zip` | for the PCB maker: **145 x 173 mm, 4 layers, 1.6 mm**, tracks and gaps 0.2 mm, smallest hole 0.3 mm |
 | `paper_template_1to1.pdf` | print at 100 % and lay it on the original board |
 | `parts.csv` | parts list, with cables and spacers |
+| `place.py` | where the two plugged-on boards sit, and the openings |
+| `assign.py` | chooses the FPGA pins for short tracks (`header_use.py`); run it by hand after moving things |
 | `design.py` | **the source**: parts and connections. `sh build.sh` makes everything else from it, including the routing |
 
 Changes made by hand in KiCad are overwritten by `build.sh`.
 
 ## Checked (2026-12-23)
 - KiCad's electrical and design rule checks: no errors, nothing unconnected, board = schematic. A few label overlaps are left.
-- Board = `design.py` = the FPGA pin file `../hx8k-evb.pcf` (made by `make_pcf.py`). The FPGA design reaches 103 to 108 MHz with these pins.
+- Board = `design.py` = the FPGA pin file `../hx8k-evb.pcf` (made by `make_pcf.py`). The FPGA design reaches 102 to 114 MHz with these pins (four seeds, 100 needed).
+- Every socket pin and spacer hole lies exactly under the plugged-on board's own, mirrored (`check.py`). Olimex: their board file. Pi: from the known
+  drawing, typed in by hand; **lay a Pi face down on the paper template.**
 - **R&S's own drawings** (Service Manual Vol. 2, 1078.2708.01S): slot X6 (sheet 2) agrees on all 98 pins; B5 is not connected there, B7 is -15 V.
   The display chip uses SMEMR and SMEMW, and the SERPA decoder needs REFRESH high: both as drawn here. IRQ10 and DRQ6 come from one
   SERPA pin through D7, always driven, so JP1 doesn't matter for them. D7 (74HCT125, 6 mA) also pulls IOCS16 low, so its pull-up is
@@ -27,16 +33,39 @@ Changes made by hand in KiCad are overwritten by `build.sh`.
 - Olimex header pins: from Olimex's own board file (Rev B1), balls the same in their schematic.
 - Slot, holes and outline: as measured on the original board.
 
-**Not checked:** real parts in the footprints (above all the ISA socket: rows 5.08 mm apart, 1.1 mm holes; the original measured 4.8 mm), how clean the
-signals are on the ribbon cables, and heat.
+**Not checked:** real parts in the footprints (above all the ISA socket: rows 5.08 mm apart, 1.1 mm holes; the original measured 4.8 mm), all heights,
+and heat.
+
+## Parts chosen (2026-12-23, drawings checked, not yet known to be ordered)
+| Place | Part | Against the board |
+|---|---|---|
+| J1 | Foxconn ISA socket, 98 pins in one piece, 15.24 mm high | rows 5.08, sections 10.16, body 138.68 x 9.0 mm, holes 1.02 +/- 0.08: fits. The long section goes to A1 |
+| J2-J4 | 1.27 mm socket 2x20, through-hole, body 4.3 mm, pins 2.9 mm | holes 0.7 mm: fits. The listing's photo was a 2x2: order **2x20** |
+| J6 | tall Pi stacking header, 8.4 mm body, 10.5 mm pins in a frame | the pins must stick out of the frame by 2.3 mm or more, about 3 expected: measure. The short one (6 mm pins) is too low |
+
+Buy these before ordering the adapter and push them through the paper template.
+
+## Measure before ordering
+The openings assume these heights; none was measured. The Olimex boards are ordered (2026-12-23).
+1. **Gap of the plugged 1.27 mm connectors** (Olimex header in its socket), expected 6-7 mm. The four M3 spacers must have exactly this length.
+   The Olimex headers must be plain pins without a plastic wall round them.
+2. **Olimex parts outside the two openings** must be lower than that gap: buttons, coils, D1.
+
+**Space round the adapter: plenty** (user, 2026-12-23, no figures). Needed: about 8 mm behind it, where PGM1's cable plug comes through the opening, and
+about 40 mm to the right for straight USB and LAN plugs.
+
+## Heights
+32 mm are free towards the Digital Board. With the tall header the Pi sits about 18 to 18.5 mm up and takes about 22 mm in all. That lifts its USB sockets (16 mm) about 2 mm clear of the adapter, so nothing had to
+be cut away for them. They end about flush with the right edge; HDMI and USB-C face the top edge. The Pi's connector shells are ground: keep them off the chassis.
+A heatsink up to about 10 mm fits between Pi and adapter.
 
 ## How it works
-- **Power:** +5 V from the slot. F1 (4 A) only protects the computer board, which gets it over J6 or the terminals J7. The Olimex board gets 5 V over the
-  ribbons: **don't use its own power socket at the same time.** Its regulator makes the 3.3 V for the level shifters.
+- **Power:** +5 V from the slot. F1 (4 A) only protects the computer board, which gets it over J6 or the terminals J7. The Olimex board gets 5 V over its
+  sockets: **don't use its own power socket at the same time.** Its regulator makes the 3.3 V for the level shifters.
 - **Level shifters stay off** until the FPGA runs and pulls their enable low through Q1. Until then resistors hold the strobes idle and RESETDRV active.
-- **Ribbon cables:** 31 unused wires are driven low by the FPGA. They lie beside the strobes, as screens.
-- **Remove R18 on the Olimex board** (22 ohm). It sends the 100 MHz clock to every header, so along every ribbon. The FPGA doesn't need it: its own clock
-  goes through R10.
+- **31 unused header pins** are driven low by the FPGA.
+- **R18 on the Olimex board** (22 ohm) sends the 100 MHz clock to every header. Those pins end in the sockets here, so it may stay. Taking it out is cleaner
+  (the FPGA's own clock goes through R10), but only possible before plugging the board on.
 - **B5, B7 and B9 (-5, -15, +12 V) are not connected.** The rings around the four chassis holes have no copper within 5 mm.
 
 ## Solder jumpers
@@ -50,7 +79,10 @@ JP2 and JP3 are for computer boards with other SPI selects. Such a board also ne
 Raspberry Pi tool. ROCK 4 boards may share these pins with a flash chip of their own; not checked further.
 
 ## Putting it together
-1. Solder the flat parts first (U1-U9, 0805), then J2-J4, then the tall ones.
-2. **Before plugging anything in:** no short between +5 V and ground, and none between 3.3 V and ground (J2 pins 1, 2, 3).
-3. First test on the bench with 5 V on the slot's B3 and B1, without the UPL: LED D2 on, then `../speedtest.py`.
-4. Then a spare Digital Board, not the working UPL.
+1. Solder the flat parts first (U1-U9, 0805).
+2. **J2-J4 together:** plug the three sockets onto the Olimex board, put it on its spacers, screw it down, then solder the sockets from the back. Soldered one by
+   one they may not line up. Take the board off again, pulling evenly at both ends.
+3. Then the tall parts. J6: plug the tall header onto the Pi, screw the Pi down on its spacers, then solder the pins from the back.
+4. **Before plugging anything in:** no short between +5 V and ground, and none between 3.3 V and ground (J2 pins 1, 2, 3).
+5. First test on the bench with 5 V on the slot's B3 and B1, without the UPL: LED D2 on, then `../speedtest.py`.
+6. Then a spare Digital Board, not the working UPL.

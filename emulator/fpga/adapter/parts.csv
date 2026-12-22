@@ -6,11 +6,11 @@ Quantity,Part,Footprint,Reference
 1,LED green,LED_0805_2012Metric_Pad1.15x1.40mm_HandSolder,D2
 1,T4A 5x20 mm,Fuseholder_Clip-5x20mm_Littelfuse_111_Inline_P20.00x5.00mm_D1.05mm_Horizontal,F1
 1,ISA socket 98-pin,ISA_Socket_98,J1
-1,FPGA board EXT1,Header_2x20_P1.27mm,J2
-1,FPGA board EXT2,Header_2x20_P1.27mm,J3
-1,FPGA board EXT3,Header_2x20_P1.27mm,J4
+1,FPGA board EXT1,PinSocket_2x20_P1.27mm_Vertical,J2
+1,FPGA board EXT2,PinSocket_2x20_P1.27mm_Vertical,J3
+1,FPGA board EXT3,PinSocket_2x20_P1.27mm_Vertical,J4
 1,FPGA board PGM1,IDC-Header_2x05_P2.54mm_Vertical,J5
-1,Computer board (Pi header),IDC-Header_2x20_P2.54mm_Vertical,J6
+1,Computer board (Pi header),PinSocket_2x20_P2.54mm_Vertical,J6
 1,5 V for the computer board,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",J7
 1,"Buzzer 5 V, passive, 12 mm",Buzzer_12x9.5RM7.6,LS1
 2,MMBT3904,SOT-23,Q1 Q2
@@ -24,10 +24,9 @@ Quantity,Part,Footprint,Reference
 2,SN74LVC541ADW,SOIC-20W_7.5x12.8mm_P1.27mm,U8 U9
 1,14.31818 MHz 5 V,Oscillator_DIP-14,X1
 1,"Fuse T 4 A, 5x20 mm",,for F1
-3,"Ribbon cable 40-way, 1.27 mm connectors, 10 cm, 1:1 (Olimex CABLE-40-40-10CM)",,J2-J4 to EXT1-EXT3
-1,"Ribbon cable 10-way, 2.54 mm IDC, about 6 cm",,J5 to PGM1
-1,"Ribbon cable 40-way, 2.54 mm IDC, about 6 cm",,J6 to the computer board
-4,Spacers M3 x 5 mm with screws,,FPGA board
-4,Spacers M2.5 x 5 mm with screws,,computer board
+1,"Tall Pi stacking header 2x20, 2.54 mm: 8.4 mm body + 10.5 mm pins in a plastic frame",,soldered into J6 instead of an ordinary socket
+1,"Ribbon cable 10-way, 2.54 mm IDC, about 8 cm",,J5 through the opening to PGM1
+4,"Spacers M3 with screws, LENGTH = MEASURED GAP of the plugged 1.27 mm connectors (about 6-7 mm)",,FPGA board
+4,"Spacers M2.5 with screws, LENGTH = Pi board to the end of the header's frame (about 18 mm)",,computer board
 1,Olimex iCE40HX8K-EVB,,
 1,Raspberry Pi 4 or one with the same header,,

@@ -80,8 +80,8 @@ if __name__ == "__main__":
     place("RN1", 350, 240); place("RN2", 350, 280); place("JP1", 400, 240)
     text("33 ohm in series with the fast lines", 40, 310); row(by("series"), 50, 330, 20)
     text("Level shifters stay off until the FPGA runs", 200, 310); row([r for r in by("ctl") if r[0] == "R"], 210, 330, 20); place("Q1", 285, 330); text("Slot clock", 320, 310); place("X1", 345, 330)
-    text("FPGA board: Olimex iCE40HX8K-EVB, 1:1 ribbon cables. Pins without a net are driven low as screens.", 440, 30); row(["J2", "J3", "J4"], 470, 70, 80); place("J5", 470, 130)
-    text("Computer board: Raspberry Pi 3/4 or one with the same header", 440, 160); place("J6", 480, 195); row([r for r in by("pi") if r[0] == "R"], 545, 180, 20); place("JP2", 560, 215); place("JP3", 610, 215)
+    text("FPGA board: Olimex iCE40HX8K-EVB, plugged on face down. J2-J4 pins without a net are driven low.", 440, 30); row(["J2", "J3", "J4"], 470, 70, 80); place("J5", 470, 130)
+    text("Computer board: Raspberry Pi 3/4 or one with the same header, plugged on face down", 440, 160); place("J6", 480, 195); row([r for r in by("pi") if r[0] == "R"], 545, 180, 20); place("JP2", 560, 215); place("JP3", 610, 215)
     text("Power and buzzer", 440, 245); place("F1", 455, 265); place("J7", 490, 265); row(["C1", "C2"] + [r for r in by("power", "C") if r not in ("C1", "C2")], 455, 300, 17.78, 30, 11)
     place("LS1", 545, 265); place("D1", 580, 265); place("Q2", 620, 265); row([r for r in by("power") if r[0] == "R"], 650, 265, 18); place("D2", 690, 265)
     text("Holes", 440, 345); row(by("holes"), 455, 360, 15)
@@ -90,7 +90,7 @@ if __name__ == "__main__":
     for i, net in enumerate((V5, V33, GND, "+5V_PI")):
         x, y = 640.08 + 20.32 * i, 320.04; r = "#FLG0%d" % (i + 1); label(net, x, y, 270)
         items.append(["symbol", ["lib_id", q("power:PWR_FLAG")], ["at", x, y, "0"], ["unit", "1"], ["exclude_from_sim", "no"], ["in_bom", "yes"], ["on_board", "yes"], ["dnp", "no"], ["uuid", q(uid("sym", r))], ["property", q("Reference"), q(r), ["at", x, y, "0"], ["hide", "yes"], FX], ["property", q("Value"), q("PWR_FLAG"), ["at", x, y - 5, "0"], FX], ["property", q("Footprint"), q(""), ["at", x, y, "0"], ["hide", "yes"], FX], ["property", q("Datasheet"), q("~"), ["at", x, y, "0"], ["hide", "yes"], FX], ["property", q("Description"), q(""), ["at", x, y, "0"], ["hide", "yes"], FX], ["pin", q("1"), ["uuid", q(uid("pin", r))]], ["instances", ["project", q("upl_adapter"), ["path", q("/" + ROOT), ["reference", q(r)], ["unit", "1"]]]]])
-    sch = ["kicad_sch", ["version", "20250114"], ["generator", q("eeschema")], ["generator_version", q("9.0")], ["uuid", q(ROOT)], ["paper", q("A1")], ["title_block", ["title", q("UPL CPU board replacement: Raspberry Pi + FPGA on the ISA slot")], ["rev", q("A")], ["comment", "1", q("Made by make_sch.py from design.py")]],
+    sch = ["kicad_sch", ["version", "20250114"], ["generator", q("eeschema")], ["generator_version", q("9.0")], ["uuid", q(ROOT)], ["paper", q("A1")], ["title_block", ["title", q("UPL CPU board replacement: Raspberry Pi + FPGA on the ISA slot")], ["rev", q("B")], ["comment", "1", q("Made by make_sch.py from design.py")]],
            ["lib_symbols", *syms.values()], *items, ["sheet_instances", ["path", q("/"), ["page", q("1")]]]]
     open(HERE + "/upl_adapter.kicad_sch", "w", encoding="utf8", newline="\n").write(dump(sch) + "\n")
     own = own_symbols(); open(HERE + "/upl.kicad_sym", "w", encoding="utf8", newline="\n").write(dump(["kicad_symbol_lib", ["version", "20241209"], ["generator", q("kicad_symbol_editor")], ["generator_version", q("9.0")], *own.values()]) + "\n")

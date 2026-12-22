@@ -96,8 +96,10 @@ transfer ends early. 16-bit accesses must be at even addresses. Up to about 245 
   right; and the system BIOS at F0000h, PhoenixBIOS 4.0 Release 6.0, dated 02/04/04. So the start-up code for the UPL's own LCD
   exists as a file. **It sits on the Digital Board:** D52, a 32 KB EPROM that the Cirrus chip switches on (Service Manual Vol. 2, drawing
   1078.2708.01S). It survives a dead CPU board, and the adapter can read it at C0000h. It runs in the emulator (`../README.md`).
+- **The UPL's LCD** (user, 2026-12-23): Sharp LQ084V1DG21, 8.4 inch, 640x480 TFT, 18-bit parallel, with a small board in between (buffer or level shifter? not traced).
+  Discontinued in 2009; Sharp's drop-in is the [LQ084V1DG41](https://www1.futureelectronics.com/doc/SHARP/LQ084V1DG41.pdf) (31-pin DF9, 3.3 or 5 V, inputs high from 2.1 V). Backup: the rear VGA socket.
 - **Decided (2026-12-22):** own LCD with HDMI as fallback, Pi 4, Olimex board plugged on, the user solders it by hand.
-- **Drawn (2026-12-23): `adapter/`**, schematic, board, parts list and order files. Rev A, never built.
+- **Drawn (2026-12-23): `adapter/`**, schematic, board, parts list and order files. Rev B: Pi and Olimex board plug on face down, USB and LAN at the right edge. Never built.
 - **Remote control:** the Pi's Ethernet first. The emulator already takes SCPI over TCP (`--tcp`), but only from the Pi itself; it has to be opened to
   the network, which has no password. Ethernet rather than Wi-Fi: metal case, and a radio inside an analyzer. Unshielded cable, against a ground
   loop. **GPIB** is optional: its chip (TNT4882C, I/O 2C0h) is on the Digital Board, so on the ISA bus, but the emulator doesn't load `IECX.SYS`. Not tried.

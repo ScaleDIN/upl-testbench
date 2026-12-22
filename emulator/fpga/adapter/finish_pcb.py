@@ -20,7 +20,7 @@ occ = [l.split() for l in open(HERE + "/out/tracks.txt")]; seg = [tuple(map(floa
 def far(x, y):
     if x < 1.5 or y < 1.5 or x > W - 1.5 or y > H - 1.5: return False
     for p in pads:
-        if max(abs(x - p["x"]) - p["w"] / 2, abs(y - p["y"]) - p["h"] / 2) < (3.6 if p["np"] else 0.7): return False
+        if max(abs(x - p["x"]) - p["w"] / 2, abs(y - p["y"]) - p["h"] / 2) < (1.0 if p["ref"] == "CUT" else 3.6 if p["np"] else 0.7): return False
     for a, c in vias:
         if math.hypot(a - x, c - y) < 1.0: return False
     for x1, y1, x2, y2 in seg:
