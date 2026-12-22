@@ -6,7 +6,7 @@ gear: any DAC, player or audio device, through test suites that treat the device
 Background, firmware analysis, and the full narrative of how everything here was
 discovered/verified is in `CLAUDE.md` — this file is the "how do I actually run things" reference.
 
-**New here? Start with the [quick start](docs/index.html)** (`docs/index.html`, open it in a browser): install, connect the
+**New here? Start with the [quick start](https://scaledin.github.io/upl-testbench/)** (source: `docs/index.html`): install, connect the
 UPL and run a first test from the web page, no command line beyond starting it.
 
 Separate guides:

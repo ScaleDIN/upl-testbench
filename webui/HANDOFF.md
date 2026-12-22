@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (pull request into `master` open, not merged into `master`)
+**Updated:** 2026-12-22 · **Branch:** `master` (`webui-fixes-ai-prompts` was merged in pull request 1)
 
 ## Done
 - Commit "webui: safe Stop, live output, AI prompts, and form/save fixes": dry-run tested.
@@ -23,9 +23,8 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 - One-line results for filter and multitone runs: checked against the printed results. The old rog14
   multitone figure (-57.8 dBc) was a script artifact; the line gives -83.
 - Quick start page (`../docs/index.html`, `webui.jpg`) and `../requirements.txt`, which both READMEs use:
-  checked in the browser. GitHub Pages is still off. Merge this branch into `master` first: the page's
-  download link and instructions need `requirements.txt` and the new features. Then Settings > Pages >
-  Deploy from a branch > `master`, `/docs`.
+  checked in the browser. Published by GitHub Pages from `master`,
+  `/docs`: https://scaledin.github.io/upl-testbench/
 
 - Automatic checks (`../tools/checks.py`, run by GitHub on each push) and an MIT `LICENSE`.
 
@@ -33,7 +32,7 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 - Nothing.
 
 ## Not tested on the real UPL
-- Everything on this branch. First: run a short `check`, press Stop partway, and confirm on the UPL's
+- Everything from pull request 1. First: run a short `check`, press Stop partway, and confirm on the UPL's
   screen that the generator is muted (`graceful_stop.py` sends the mute).
 - Pre-flight: run `thdn` on a good DAC (should say "pre-flight: OK"), then with the volume turned down
   (should stop). The limits come from past runs and may need adjusting.

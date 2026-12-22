@@ -54,7 +54,7 @@ work. Response is taken from the *selective* readings (`headline.response_rows`)
 noise and images as level (Elektor L +0.63 dB at 20 kHz broadband, −1.12 selective). A100 selective points
 below 60 Hz are skipped (`-111` there, old runs logged noise). This corrected some old headlines too.
 **Filter and multitone lines** too: filter levels bottom out at about −60…−72 dB, the measurement's noise, so they
-aren't leakage figures. Quick start page: `docs/index.html`, for GitHub Pages (not switched on yet).
+aren't leakage figures. Quick start page: `docs/index.html`, published at https://scaledin.github.io/upl-testbench/.
 **One-line results also cover impulse, FFT, images, J-test and jitter**: levels are taken from the CSV relative
 to the tone actually found, and a harmonic/hum/image counts only if ≥ 10 dB above the noise next to it (the
 Apple dongle's printed "H2 −35, hum −34 dBc" were raised noise). Found doing this: the `fft` tone was at
