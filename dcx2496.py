@@ -3,7 +3,8 @@
 dcx2496.py - control a Behringer DCX2496 (Ultradrive Pro) over its RS232 port.
 
 Unofficial, reverse-engineered protocol (Behringer never published it) -- see
-dcx2496_protocol.md in this folder for the full source document. Summary:
+https://github.com/geftactics/UltradrivePi/blob/30c4745a548569538f67613683695cec0d298ee0/protocol.md
+for the full source document. Summary:
 
   38400 baud, 8 data bits, no parity, 1 stop bit.
   MIDI-SysEx-style framing:  F0 00 20 32 <deviceID> 0E <function> <data...> F7

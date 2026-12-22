@@ -942,7 +942,7 @@ for when that isn't available or you want a single member on stdout.)
   and the code ever disagree.
 - **`SELFTEST_README.md`** — standalone guide for `upl_selftest.py`.
 - **`DCX2496_README.md`**, **`M51_README.md`** — per-device guides for units the PC also controls.
-- **`dcx2496_protocol.md`** — the DCX2496's full reverse-engineered serial protocol, verbatim.
+- **[UltradrivePi's protocol.md](https://github.com/geftactics/UltradrivePi/blob/30c4745a548569538f67613683695cec0d298ee0/protocol.md)** — the DCX2496's full reverse-engineered serial protocol (another project's document).
 - **`external/`** — original R&S documentation (manuals, application notes, the factory selftest
   program) and other third-party files, not in git; see [external/README.md](external/README.md).
   `CLAUDE.md` has a topic-by-topic catalog of the application notes.
@@ -953,8 +953,7 @@ for when that isn't available or you want a single member on stdout.)
 on each push. The dry runs use made-up values: they show that the scripts work, not that a measurement is right.
 
 The project's own code and documentation are under the [MIT licence](LICENSE). It doesn't cover third-party
-material: `dcx2496_protocol.md`, copied from [UltradrivePi](https://github.com/geftactics/UltradrivePi), and
-whatever you put in `external/`, `DISK1/` and `DISK2/`.
+material you put in `external/`, `DISK1/` and `DISK2/`.
 
 ## Acknowledgements
 

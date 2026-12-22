@@ -1322,7 +1322,7 @@ into it, and that has changed across this session:
 
 The DCX2496 (user's DUT) has its own RS232 "link" port, separate from the UPL. Behringer never
 published this protocol, but it's been reverse-engineered by the DIY community. Full source doc
-saved permanently: **`dcx2496_protocol.md`** (fetched from
+linked, not copied, since 2026‑12‑22 (it has no licence): [UltradrivePi's protocol.md](https://github.com/geftactics/UltradrivePi/blob/30c4745a548569538f67613683695cec0d298ee0/protocol.md) (from
 `github.com/geftactics/UltradrivePi/blob/master/protocol.md`). Control module built and
 **verified**: **`dcx2496.py`** — all 3 of the doc's worked examples reproduce byte-for-byte
 (`set_gain('inA', 6.0)` → `F0 00 20 32 00 0E 20 01 01 02 01 52 F7`, etc. — confirmed via a fake-
@@ -1339,7 +1339,7 @@ serial unit test, no hardware needed to validate the encoding logic itself).
 - **Channels:** `00`=setup, `01-03`=in A/B/C, `04`=in SUM, `05-0A`=out 1-6.
 - **Protocol is write-only as documented** — no confirmed readback command; track state yourself.
 - Full parameter table (gain/mute/delay/EQ×9 bands+dynEQ/crossover HP+LP/limiter/polarity/phase/
-  setup-channel routing) is in `dcx2496_protocol.md` verbatim; `dcx2496.py` implements a friendly
+  setup-channel routing) is in that document; `dcx2496.py` implements a friendly
   Python API (`set_gain`, `set_mute`, `set_delay`, `set_polarity`, `set_phase`, `set_crossover`,
   `set_limiter`, `set_eq_band`, `set_eq_switch`) plus a CLI (`enable`, `gain`, `mute`, `xover`, `raw`).
 - **One uncertain detail, flagged in the code:** the source doc's EQ-band parameter numbers
