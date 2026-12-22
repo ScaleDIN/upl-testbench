@@ -27,6 +27,8 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
   download link and instructions need `requirements.txt` and the new features. Then Settings > Pages >
   Deploy from a branch > `master`, `/docs`.
 
+- Automatic checks (`../tools/checks.py`, run by GitHub on each push) and an MIT `LICENSE`.
+
 ## In progress
 - Nothing.
 

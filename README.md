@@ -947,6 +947,15 @@ for when that isn't available or you want a single member on stdout.)
   program) and other third-party files, not in git; see [external/README.md](external/README.md).
   `CLAUDE.md` has a topic-by-topic catalog of the application notes.
 
+## Checks and licence
+
+`python tools/checks.py` runs every check that needs no instrument (under a minute); GitHub runs the same
+on each push. The dry runs use made-up values: they show that the scripts work, not that a measurement is right.
+
+The project's own code and documentation are under the [MIT licence](LICENSE). It doesn't cover third-party
+material: `dcx2496_protocol.md`, copied from [UltradrivePi](https://github.com/geftactics/UltradrivePi), and
+whatever you put in `external/`, `DISK1/` and `DISK2/`.
+
 ## Acknowledgements
 
 This project would not exist without the diyAudio thread
