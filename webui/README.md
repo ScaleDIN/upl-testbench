@@ -75,8 +75,8 @@ generates the digital stream itself.
   command line; the limits are at the top of `../preflight.py`.
 - **Result in one line.** Finished runs show their main figures above the output, in the run history and
   in `results/index.html`, old runs included. Figures are the worse channel; a range means the sample
-  rates differ. Impulse, spectrum, J-test and jitter
-  results are included when the line has room. A harmonic, hum or image is only named if it stands clear
+  rates differ. Impulse, spectrum, J-test, jitter,
+  filter and multitone results are included when the line has room. A harmonic, hum or image is only named if it stands clear
   of the noise around it; a smeared tone reads "TONE NOT CLEAN". `python headline.py` lists them all.
 
 ## Not sure what to run? Ask your AI

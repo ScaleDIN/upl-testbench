@@ -365,10 +365,76 @@ def _impulse(d):
     return out
 
 
+def _traces(d, name):
+    """{fs: [(Hz, V), ...]} of a spectrum file; fs is "" for the analog suite."""
+    out = {}
+    for r in _rows(d, name):
+        f, v = _n(r.get("freq_Hz")), _n(r.get("level_V"))
+        if f is not None and v is not None and v > 0:
+            out.setdefault(r.get("fs", ""), []).append((f, v))
+    return out
+
+
+def _filter(d):
+    """White noise through the DAC: what is left just above half the sample rate, and further up."""
+    above, far, peak = [], [], []
+    for fs, pts in _traces(d, "filter.csv").items():
+        fs = _n(fs)
+
+        def band(lo, hi):
+            v = [x * x for f, x in pts if lo <= f <= hi]
+            return 10 * math.log10(sum(v) / len(v)) if v else None
+        ref = band(500, 5000)
+        if ref is None or not fs:
+            continue
+        for lo, hi, out in ((0.50, 0.51, above), (0.55, 0.60, far), (0.45, 0.46, peak)):
+            v = band(lo * fs, hi * fs)
+            if v is not None:
+                out.append(v - ref)
+    if not above or not far:
+        return []
+    if max(peak, default=0) > 6:
+        return ["FILTER TEST NOT CLEAN: %+.0f dB peak below fs/2" % max(peak)]
+    if min(far) > -10:
+        return ["no filter to speak of (%s at 0.55 fs)" % _span(sorted(far), " dB")]
+    return ["filter %s just above fs/2, %s at 0.55 fs" % (_span(sorted(above), " dB"), _span(sorted(far), " dB"))]
+
+
+def _multitone(d):
+    """Strongest thing between the 17 tones, relative to the strongest tone. Same rules as the scripts:
+    a tone from the PC isn't on an FFT bin, so its skirt needs more room (16 bins, not 4)."""
+    try:
+        with open(os.path.join(d, "run.json"), encoding="utf-8") as fp:
+            words = " ".join(str(v) for k, v in json.load(fp).get("meta") or [] if k == "Command").split()
+    except (OSError, ValueError):
+        words = []
+    room = 16 if "pc" in words or "--source=pc" in words else 4
+    worst = []
+    for fs, pts in _traces(d, "multitone.csv").items():
+        if len(pts) < 100:
+            continue
+        res, top = pts[1][0] - pts[0][0], min(20000.0, 0.45 * (_n(fs) or 1e9))
+        tones = []
+        for i in range(17):
+            f = 20.0 * (top / 20.0) ** (i / 16)
+            near = [(v, x) for x, v in pts if abs(x - f) <= 3 * res]
+            if near:
+                tones.append(max(near))
+        rest = [(v, x) for x, v in pts if 20 <= x <= 20000 and all(abs(x - t) > room * res for _, t in tones)]
+        if tones and rest:
+            v, x = max(rest)
+            worst.append((20 * math.log10(v / max(tones)[0]), x))
+    if not worst:
+        return []
+    if max(worst)[0] > -40:
+        return ["MULTITONE NOT CLEAN: up to %.0f dBc between the tones" % max(worst)[0]]
+    return ["multitone products up to %.0f dBc (%.0f Hz)" % max(worst)]
+
+
 def _signal(d, parts):
     """The tests on the signal's fine structure, only as far as there is room in the line."""
     out = [p for p in parts if p]
-    for test in (_impulse, _jitter, _jtest, _fft, _images):
+    for test in (_impulse, _jitter, _jtest, _fft, _images, _filter, _multitone):
         if len(out) < MAX_PARTS:
             out += [p for p in test(d) if p]
     return out

@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (pushed up to the run comparison, not merged into `master`)
+**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (pushed up to `caf601e`, not merged into `master`)
 
 ## Done
 - Commit "webui: safe Stop, live output, AI prompts, and form/save fixes": dry-run tested.
@@ -20,6 +20,13 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 - One-line results for impulse, FFT, images, J-test and jitter (`headline.py`): checked against the numbers
   the scripts printed on the old runs.
 
+- One-line results for filter and multitone runs: checked against the printed results. The old rog14
+  multitone figure (-57.8 dBc) was a script artifact; the line gives -83.
+- Quick start page (`../docs/index.html`, `webui.jpg`) and `../requirements.txt`, which both READMEs use:
+  checked in the browser. GitHub Pages is still off. Merge this branch into `master` first: the page's
+  download link and instructions need `requirements.txt` and the new features. Then Settings > Pages >
+  Deploy from a branch > `master`, `/docs`.
+
 ## In progress
 - Nothing.
 
@@ -33,7 +40,6 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
 ## Suggested next, not decided
 - Overlaying more than two runs, or comparing impulse, jitter and filter results.
-- One-line results for filter-only and multitone-only runs, which have none.
 - Why the UPL played 1000 Hz instead of 997 Hz in two old runs is unknown. `fft` now finds the tone itself and
   prints "NOTE the tone is at ..." when it's off; watch for that on the next live run.
 

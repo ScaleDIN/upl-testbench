@@ -6,6 +6,9 @@ gear: any DAC, player or audio device, through test suites that treat the device
 Background, firmware analysis, and the full narrative of how everything here was
 discovered/verified is in `CLAUDE.md` — this file is the "how do I actually run things" reference.
 
+**New here? Start with the [quick start](docs/index.html)** (`docs/index.html`, open it in a browser): install, connect the
+UPL and run a first test from the web page, no command line beyond starting it.
+
 Separate guides:
 - **[SELFTEST_README.md](SELFTEST_README.md)**: the UPL's own self-test.
 - **Equipment-specific control** (tests that also drive a particular unit over its own serial
@@ -32,8 +35,7 @@ Separate guides:
 ## Setup
 
 ```bash
-python -m pip install pyserial numpy scipy sounddevice soundfile matplotlib
-python -m pip install pyvisa          # only if you'll use GPIB (see below)
+python -m pip install -r requirements.txt     # pyvisa in it is only used for GPIB (see below)
 ```
 
 ### What you need
@@ -925,6 +927,7 @@ for when that isn't available or you want a single member on stdout.)
 | Folder | Contents |
 |---|---|
 | top level | UPL control (`upl_capture.py`, `ser_in.py`), `report.py` (results folders + reports), `upl_selftest.py`, `audio_tests.py`; DUT drivers and their tools (`dcx2496.py`, `nad_m51.py`, see the equipment guides) |
+| `docs/` | the quick start page, made for GitHub Pages |
 | `measurements/` | characterization scripts: each drives the UPL (and usually a DUT) through one test and writes a results folder |
 | `tools/` | utilities: disk/file backup, SNDFILE batch transfer, LZH extraction, test-signal generator |
 | `external/`, `DISK1/`, `DISK2/` | third-party files (manuals, app notes, UPA‑CD, B23 data, firmware disks, DUT docs), **git-ignored** except a README in each saying what goes there |
