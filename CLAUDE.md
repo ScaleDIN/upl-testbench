@@ -76,6 +76,18 @@ old spectra changes only those five. And `mystery_all`
 at 48k has a line pair ±302 Hz from a 12 kHz tone at −94 dBc, with and without the J-test/injected jitter.
 Seen in `mystery_all_20260925-220137`: at 44.1k only, a real −5.6 dB dip at 4.3 kHz (both filters, both passes).
 
+## Firmware emulator, `emulator/` (2026‑12‑22) — works, faked hardware
+
+Question: if the CPU board dies, could a Pi + FPGA on the ISA slot replace it? First test: the original
+`UPL_UI.EXE` 3.06 runs in an emulator (Unicorn) against faked SERPA/PERIF2/DSPs: boots, loads `A.OUT`/`B.OUT`,
+reads the setup, draws the full screen, SELECT opens a menu. **So the firmware tolerates emulation, and it
+touched no hardware address missing from `SERPA_PERIF.md`** (SERPA 0390h…3B92h, PERIF2 4390h…7B92h, GPIB aliases).
+Still a last resort after a same Kontron module, another ETX module or a Vortex86. **Not tested, and what decides it:**
+real ISA timing, IRQ10 latency, the DMA block transfer, sweeps, remote control. No measured value from it means
+anything. Known gap: arrow buttons arrive but don't move the cursor. Details: `emulator/README.md`. Always run it
+on a copy of `results/DISK`. Also found: the Analog Board has an EEPROM of its own holding its board number; a blank
+one makes the firmware ask for the number on the board's bar code label (**note that number down** when the case is open).
+
 ## Results folders and reports (2026‑09‑24)
 
 Every measurement script now writes **one folder per run**, `results/<test>/<label>_<YYYYMMDD-HHMMSS>/`,

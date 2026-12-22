@@ -103,7 +103,7 @@ firmware keeps a RAM shadow of every write-only register, in data segment `0x2E7
 | 0 | `0x0390` / `0x0392` | R/W | **32-bit data word to/from DSP-A** serial channel 0 (write low then high; read low then high) | `0x261ad`, `0x26201`: `si=0` → 0x390/0x392 |
 | 1 | `0x0B90` / `0x0B92` | R/W | **32-bit data word to/from DSP-B** serial channel 1 | same functions, `si=1` |
 | 2 | `0x1390` | W | Channel/interrupt/DMA control (shadow `[8]`/`[9]`). Low byte: **bit 2 = RX0 (DSP-A) enable, bit 3 = RX1 (DSP-B) enable, bit 5 = DMA source (0 = DSP-A, 1 = DSP-B)**. High byte bits 0–2: interrupt enables, saved and cleared for the duration of a DMA transfer, then restored. Written 0 before unhooking the IRQ. | `0x262cc`, `0x26c96` |
-| 2 | `0x1390` | R | **Status**: bit 0 = DSP-A word ready, bit 1 = DSP-B word ready, bit 4 = ready/done (polled with timeout) | `0x26293`, `0x263d2`, `0x25ea9` |
+| 2 | `0x1390` | R | **Status**: bits 0/1 = DSP-A/DSP-B **can accept a word** (checked before sending), bits 2/3 = **word received** from DSP-A/DSP-B (checked before reading), bit 4 = ready/done (polled with timeout). *Corrected 2026‑12‑22: bits 0/1 were listed as "word ready"; the firmware only boots in the emulator this way round* | `0x26293`, `0x2624f`, `0x263d2`, `0x25ea9` |
 | 3 | `0x1B90` | W | IAI serial-config-bus setup (shadow `[0xa]`; bits 0–2 = 1, bit 3, bits 4–5 = mode) [I: clock/format] | `0x26806` |
 | 3 | `0x1B92` | R/W | **IAI serial config bus data** — shifts a word to or from the board picked by SERSEL (AES / B5 / ANA / GEN) | `0x26a8d` (after `0x25fab` selects the target) |
 | 4 | `0x2390` | W | Serial format, TX (shadow `[0xc]`): bits 1:0 = word length/8 − 1 (8/16/24/32 bits) | `0x266e8(8,…)` |
@@ -450,3 +450,20 @@ replacement and to check it against. Nothing is read out of the chips.
 - Useful first captures: DSP-side SERPA start-up (word 3 = 2, then words 4, 6, 7, §2.7) together with
   the first serial frames (fills in the word 3/4 upper bits and RX bit count, §5 item 1); the
   IAI config bus on D1 (CLOCK/DI/DO/WRITE/READ) for its word format.
+
+## DSP command link (2026-12-22)
+
+After loading, the PC drives each DSP with 32-bit words through registers 0/1: **opcode in bits 28-24, DSP address
+in bits 23-0** (from the handler table at F4h of `LOADER.OUT`; used by `emulator/uplhw.py`). Addresses have names in
+`C:\UPL\A.H`, `B.H`, `LOADER.H`, and `LOGDSP.TXT` is a log of these commands.
+
+| Op | Meaning | Op | Meaning |
+|---|---|---|---|
+| 01 | load a whole COFF file | 0C | re-enter the loader (answers `AFFE`) |
+| 02 | START: call the address | 0D/0E | write/read a register |
+| 03/04 | write/read a word | 0F/10 | read and clear, word/float |
+| 05/06 | write/read an IEEE float | 13/14 | interrupt/poll mode |
+| 07/09 | write a block, words/floats | 17 | set timer |
+| 08/0A/0B | read a block, words/floats/string | 1B/1C | write word/float, with echo |
+
+Write to `0x2B92` bit 3 = 0 during a DSP reset selects the serial bootloader, 1 runs from RAM.

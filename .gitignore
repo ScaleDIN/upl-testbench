@@ -36,3 +36,6 @@ __pycache__/
 /external/**
 !/external/**/
 !/external/**/README.md
+
+# emulator: built from slicer.c on first run
+/emulator/slicer.dll
