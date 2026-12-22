@@ -60,6 +60,9 @@ class UPL:
         # xonxoff: for a 3-wire null modem (no RTS/CTS), with the UPL's OPTIONS panel
         # COM2 Handshake set to XON/XOFF to match. Text SCPI only (see read_block).
         self.xonxoff = xonxoff
+        if port.lower().startswith("socket://"):     # the emulator's virtual COM2 (emulator/README.md)
+            self.ser = serial.serial_for_url(port, timeout=timeout)
+            return
         self.ser = serial.Serial(
             port=port,
             baudrate=baud,
@@ -233,10 +236,13 @@ class UPLGPIB:
 def connect(port, baud=115200, timeout=10.0):
     """UPL over RS-232 for 'COMn' / '/dev/tty*', over GPIB for a VISA resource
     name ('GPIB0::20::INSTR'), so every tool takes either via --port.
+    'socket://localhost:5025' = the firmware emulator's virtual COM2.
     'COMn,xon' = XON/XOFF instead of RTS/CTS, for a 3-wire null modem; the UPL's
     COM2 Handshake must be set to XON/XOFF too. Binary file transfers are refused."""
     if port.upper().startswith("GPIB"):
         return UPLGPIB(port, timeout)
+    if port.lower().startswith("socket://"):
+        return UPL(port, baud, timeout)
     port, _, opt = port.partition(",")
     if opt and opt.lower() != "xon":
         raise ValueError(f"unknown port option {opt!r} (only ',xon')")

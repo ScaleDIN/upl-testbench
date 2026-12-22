@@ -83,8 +83,13 @@ Question: if the CPU board dies, could a Pi + FPGA on the ISA slot replace it? F
 reads the setup, draws the full screen, and its buttons and knob work. **So the firmware tolerates emulation, and it
 touched no hardware address missing from `SERPA_PERIF.md`** (SERPA 0390h…3B92h, PERIF2 4390h…7B92h, GPIB aliases).
 Still a last resort after a same Kontron module, another ETX module or a Vortex86. **Not tested, and what decides it:**
-real ISA timing, IRQ10 latency, the DMA block transfer, sweeps, remote control. No measured value from it means
-anything. Details: `emulator/README.md`. Always run it
+real ISA timing and IRQ10 latency, a DMA transfer on real hardware. Measured values come from a made-up
+signal. **Stage 1 (same day):** SCPI over a virtual COM2 works (`--tcp 5025`, then `--port socket://localhost:5025` in
+`upl_capture.py` and the scripts using its `connect()`), same `*IDN?` as the real unit; `nsweep` follows a known filter to
+0.001 %; an 8k FFT comes in by DMA channel 6, 3744 lines like live. All still right when run 10x slower, just sluggish.
+`emulator/bench.py` **on a real Pi 4: all right, no changes needed**, now fast enough (boot 40 s, 10-point sweep 4.0 s against
+the real UPL's 4.9 s; one run), since `slicer.c` delivers the interrupts in C. **The fake BIOS must report an FPU** (equipment word bit 1), or the firmware emulates floating
+point in software; missing it made the FFT step 7x slower on the Pi. State and next steps: `emulator/HANDOFF.md`. Details: `emulator/README.md`. Always run it
 on a copy of `results/DISK`. Also found: the Analog Board has an EEPROM of its own holding its board number; a blank
 one makes the firmware ask for the number on the board's bar code label (**note that number down** when the case is open).
 

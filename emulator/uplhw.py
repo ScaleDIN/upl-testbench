@@ -34,7 +34,7 @@ class Dsp:
         self.hw = hw; self.n = n; self.name = "AB"[n]
         self.mem = {}; self.boot = []; self.tx = collections.deque(); self.st = None; self.run = False; self.regs = [0] * 32; self.log = hw.dsplog
         self.sym = hw.syms[n]; self.adr = {v: k for k, v in self.sym.items()}
-        self.starts = collections.Counter(); self.gets = collections.Counter()
+        self.due = None; self.starts = collections.Counter(); self.gets = collections.Counter()
 
     def nm(self, a): return self.sym.get(a, "%06X" % a)
     def say(self, *x): self.log.write("%8.3f %s %s\n" % (self.hw.bus.e.now(), self.name, " ".join(map(str, x))))
@@ -105,7 +105,7 @@ class Dsp:
 
     def got(self, a):
         n = self.nm(a); self.gets[n] += 1
-        if self.gets[n] < 40: self.say("get", n, "%08X" % self.mem.get(a, 0))
+        if self.gets[n] < self.hw.bus.e.a.dsp_log: self.say("get", n, "%08X" % self.mem.get(a, 0))
 
     def do_coff(self, w):
         """The loader accepts a whole COFF file as 32-bit words; count them off, then keep the sections."""
@@ -131,7 +131,52 @@ class Dsp:
             for k in range(sz): self.mem[pa + k if pa & 0xF00000 != 0x100000 else pa + k & 0xFFFFF] = struct.unpack_from("<I", d, sc + 4 * k)[0]
         self.st = None; self.mem[0x55] = 0; self.say("COFF loaded, %d words, %d sections" % (len(c), len(self.sec)))
 
+    def ti(self, x): return to_ti(struct.unpack("<I", struct.pack("<f", x))[0])
+
+    def finish(self, name):
+        """A measurement started with START `name` has run its time: leave results as the DSP code would."""
+        n, f, a = self.hw.signal()                        # sample rate, tone frequency, amplitude (1 = full scale)
+        T = self.mem.get(self.adr["RMS_TIME"], 2000) or 2000; nd = max(1, int(2 * f * T / n))
+        for c in ("C0_", "C1_"):
+            for k, v in dict(MEASURE_VAL=a * a / 2 * T, MEASURE_LIN=0.0, READY_P_VAL=a, READY_N_VAL=-a, PEAK_P_VAL=a, PEAK_N_VAL=-a,
+                             FREQ_PRE_VAL=0.5, FREQ_POST_VAL=0.5).items():
+                if c + k in self.adr: self.mem[self.adr[c + k]] = self.ti(v)
+            for k, v in dict(MEASURE_TIME=T, FREQ_ND=nd, NUM_OF_ND=nd, FREQ_SAMPLES=int(nd * n / f / 2), RMS_STATUS=0, READY_2_POST=1, RMS_READY=1).items():
+                if c + k in self.adr: self.mem[self.adr[c + k]] = v
+
+    def spectrum(self):
+        """START REVERS_LOG: put the FFT's power spectrum where the real DSP would. A result vector is
+        count, data address, 0 = even spacing, X step, X start, minimum, maximum."""
+        import numpy as np
+        N = 1 << self.mem.get(self.adr["LOG2FFTSIZ"], 13); fs, f, a = self.hw.signal(); g = lambda i: struct.unpack("<f", struct.pack("<I", from_ti(self.mem.get(0x2350 + i, 0))))[0]
+        k = np.arange(N) * 2 * np.pi / N; w = sum(g(i) * np.cos(i * k) for i in range(5))
+        x = a * np.sin(2 * np.pi * f / fs * np.arange(N)) + np.random.default_rng(1).normal(0, a * 1e-5, N)
+        p = np.abs(np.fft.rfft(x * w)[:N * 117 // 256] / (w.sum() / 2)) ** 2 / 2
+        v = self.mem[self.adr["D_VEC_PTR"]]; d = self.mem[v + 1]
+        for i, y in enumerate(p): self.mem[d + i] = self.ti(float(y))
+        for i, y in ((0, len(p)), (2, 0), (3, self.ti(fs / N)), (5, self.ti(float(p.min()))), (6, self.ti(float(p.max())))): self.mem[v + i] = y
+        self.mem[self.adr["FFT_RMS_2"]] = self.ti(float(np.mean(x * x))); self.say("  spectrum: %d lines at %06X" % (len(p), d))
+
+    def level(self):
+        """START GET_LEVEL with a negative QUERY_X: find the highest point."""
+        fl = lambda q: struct.unpack("<f", struct.pack("<I", from_ti(self.mem.get(q, 0))))[0]
+        v = self.mem[self.adr["D_VEC_PTR"]]; n = self.mem.get(v, 0); d = self.mem.get(v + 1, 0)
+        if fl(self.adr["QUERY_X"]) >= 0 or not n or self.mem.get(v + 2): return
+        y = [fl(d + i) for i in range(n)]; i = y.index(max(y)); x = lambda j: self.ti(fl(v + 4) + fl(v + 3) * j)
+        for k, q in dict(QUERY_X=x(i), QUERY_Y=self.ti(y[i]), QUERY_X_INDEX=i, QUERY_XM1=x(max(i - 1, 0)), QUERY_YM1=self.ti(y[max(i - 1, 0)]),
+                         QUERY_XP1=x(min(i + 1, n - 1)), QUERY_YP1=self.ti(y[min(i + 1, n - 1)])).items(): self.mem[self.adr[k]] = q
+
     def on_start(self, name):
+        if self.n == 1 and name in ("REVERS_LOG", "ZREVERS_LOG"): self.spectrum()
+        if self.n == 1 and name == "GET_LEVEL": self.level()
+        if self.n == 1 and name in ("VEC_SQRT", "VEC_QUAD"):      # power -> level for the readout, and back
+            v = self.mem[self.adr["D_VEC_PTR"]]; d = self.mem.get(v + 1, 0)
+            for q in [*range(d, d + self.mem.get(v, 0)), v + 5, v + 6]:
+                y, = struct.unpack("<f", struct.pack("<I", from_ti(self.mem.get(q, 0))))
+                self.mem[q] = self.ti(math.sqrt(max(y, 0)) if name == "VEC_SQRT" else y * y)
+        if self.n == 1 and name in ("DUAL_RMS", "DUAL_SAMPLE", "FLOAT_DUAL_RMS"):
+            for k in ("C0_RMS_READY", "C1_RMS_READY", "C0_READY_2_POST"): self.mem[self.adr[k]] = 0
+            self.due = (self.hw.bus.e.now() + self.mem.get(self.adr["RMS_TIME"], 2000) / 48000, name)
         for f in ("READY", "RMS_READY"):
             if f in self.adr: self.mem[self.adr[f]] = 1
 
@@ -179,6 +224,12 @@ class UplHardware:
         self.iailog = []
         self.mux = int(e.a.mux, 16)          # status pins, SERPA_PERIF.md 2.5
 
+    def signal(self):
+        """The pretend input: sample rate, tone frequency and amplitude in converter counts. It is the generator's
+        frequency (phase step of a 4096-point table: 80990Bh . O0_GENTAB) through a made-up 10 kHz low-pass."""
+        a = self.d[0]; f = (a.mem.get(0x80990B, 85) + a.mem.get(a.adr["O0_GENTAB"], 0) / 2 ** 32) * 48000 / 4096 or 1000.0
+        return 48000.0, f, 2.0 ** 30 / math.sqrt(1 + (f / 1e4) ** 2)
+
     def owns(self, p): return p & 0x7F0 == 0x390 and p >= 0x390 and p != 0x3F8 or (p & 0x7FF) in (0x390, 0x392)
 
     def read(self, p, size):
@@ -189,7 +240,8 @@ class UplHardware:
             if not hi: return (q[0] if q else 0) & 0xFFFF
             return (q.popleft() if q else 0) >> 16
         if n == 2:   # bits 0/1: DSP A/B can take a word, bits 2/3: DSP A/B has sent one, bit 4: IAI bus done
-            return 0x13 | bool(self.d[0].tx) << 2 | bool(self.d[1].tx) << 3
+            # bits 8-10: SERPA inputs INT0 (SDA), INT1 (GINT, generator board alarm, active low), INT2 (PERIF2 event)
+            return 0x313 | bool(self.d[0].tx) << 2 | bool(self.d[1].tx) << 3 | bool(self.pst) << 10
         if n == 3 and hi: return self.iai
         if n == 5 and hi: return self.mux | self.ee.out << 7
         if n == 6 and hi: v = self.ram[self.ra & 32767]; self.ra += 1; return v
@@ -218,7 +270,8 @@ class UplHardware:
         for _ in range(self.bus.dma6_write(w) // 2): q.popleft()
 
     def poll(self, t):
-        self.dma()
+        self.dma(); d = self.d[1]
+        if d.due and t >= d.due[0]: n, d.due = d.due[1], None; d.finish(n)
         if self.pq and not self.pst & 1 and t >= self.pq[0][0]: self.key = self.pq.popleft()[1]; self.pst |= 1; self.bus.raise_irq(10); self.bus.e.log("panel button %02X pressed, IRQ10 raised" % self.key); self.kn = 4
 
         if self.kq and t >= self.kq[0][0]:

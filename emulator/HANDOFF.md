@@ -1,0 +1,44 @@
+# Emulator handoff
+
+Where the work stands, for picking it up in a new session. How it works: `README.md` here. Hardware: `../SERPA_PERIF.md`.
+
+**Updated:** 2026-12-22 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
+resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
+
+**Committed** on `master` (2026-12-22), not pushed yet.
+
+## Next
+1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
+   the VGA callbacks; profile again first.
+2. Then stage 2, on the bench with a spare Digital Board 1078.2708, never first in the working UPL.
+
+## Done
+- Boots to the full screen; buttons, knob, ENTER; panels, bargraph, OPTIONS.
+- **`bench.py` on a real Pi 4** (2026-12-22, one run): all checks right. Boot 40 s, `*RST` 8 s, 10-point sweep 4.0 s (real
+  UPL 4.9 s), 8k FFT with setup 12 s. This says nothing about ISA timing or IRQ latency.
+- **Interrupts are delivered in C** (`slicer.c`), checked against the old version: DSP settings, screen, button, knob.
+- **Profiling found the big slowdown was our bug:** the fake BIOS said "no FPU". Fixed in `upl_emu.py` (one bit); the FFT step
+  went from 123 to 17 s on the Pi (12 s with the interrupts in C).
+- The Pi was borrowed from another project: everything is in `~/upl-emu` (own `venv`), its services were left running.
+  It holds a copy of `results/DISK/UPL`; delete the folder when finished with it. `prof.sh` and `ana.py` there are the profiler.
+- **Stage 1 on this PC** (`bench.py`, all checks right, also at 6x and 10x slower): SCPI over a virtual COM2 (`--tcp`),
+  `*RST`, single readings, sweep, 8k FFT over DMA channel 6. `../upl_capture.py` takes `--port socket://localhost:5025`.
+
+## Known gaps
+- The DSP programs don't run. `uplhw.py` fakes `DUAL_RMS`, the FFT, `GET_LEVEL` and `VEC_SQRT`/`VEC_QUAD`; other functions
+  (THD, THD+N, DFD, filters, waveform) are untested and will probably wait for ever for a result.
+- FFT levels aren't in volts. Channel 2 gets the same signal as channel 1. Zoom FFT and digital instruments not tried.
+- Remote control needs about 20 s after start; a client that connects earlier gets its replies late.
+- No GPIB. No fake boards for B1, B5, B29. The EEPROM is blank, so the start-up prompts get ENTER pressed for them.
+
+## The hardware idea (proposed, nothing bought or built)
+Pi 4 or CM4 + iCE40 HX8K + 5 V level shifters + 14.318 MHz oscillator on one ISA card, linked by SPI. The FPGA does the bus
+cycles, latches IRQ10 and runs DMA channel 6 into its own memory. Slot pin **B7 carries -15 V: leave it unconnected.**
+Steady traffic about 2,400 accesses/s, peak about 130,000 in one second at start-up. SPI speed and prices are not checked.
+
+## Practical
+- Work on a copy of `results/DISK`, never on it (`upl_emu.py` refuses it, `bench.py` copies it). Needed: `UPL` and `DOS/EGA.CPI`.
+- `--dsp-log 100000` and `dsp.log` show what the firmware asks the DSPs, by name. When it hangs, look for the flag it
+  polls there; `Emu.callers()` gives the call chain, `python c3xdis.py B.OUT START END B.H DSPB_` lists the DSP's own code.
+- Two or three emulators can run at once with different ports and disk copies.
+- Before pushing: `python tools/checks.py`. The repo is public: no serial number, names or local paths.

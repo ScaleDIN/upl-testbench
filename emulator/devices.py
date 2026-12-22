@@ -161,6 +161,59 @@ class VGA:
         Image.fromarray(lut[im]).save(path)
 
 
+class Uart:
+    """COM2 (2F8h, IRQ3) as the firmware's own interrupt driver uses it; the far end is a TCP client."""
+    def __init__(self, bus, port):
+        import socket
+        self.bus = bus; self.rx = collections.deque(); self.tx = bytearray(); self.ier = self.lcr = self.mcr = 0; self.dl = [1, 0]
+        self.thre = False; self.conn = None; self.nin = self.nout = 0
+        self.s = socket.create_server(("127.0.0.1", port)); self.s.setblocking(False)
+
+    def ready(self): return bool(self.rx) and bool(self.mcr & 2)       # the firmware drops RTS when its buffer fills
+    def poll(self):
+        if self.conn is None:
+            try: self.conn, a = self.s.accept(); self.conn.setblocking(False); self.conn.setsockopt(6, 1, 1); self.rx.clear(); self.bus.e.log("COM2: client connected")
+            except BlockingIOError: return
+        try:
+            d = self.conn.recv(4096)
+            if d: self.rx.extend(d); self.nin += len(d)
+            else: self.close()
+        except BlockingIOError: pass
+        except OSError: self.close()
+        if self.tx and self.conn:
+            try: n = self.conn.send(self.tx); del self.tx[:n]
+            except BlockingIOError: pass
+            except OSError: self.close()
+        self.irq()
+    def close(self):
+        if self.conn: self.conn.close(); self.conn = None; self.bus.e.log("COM2: client gone")
+        if self.bus.e.a.once: self.bus.e.a.seconds = 0
+    def irq(self):
+        if self.ier & 1 and self.ready() or self.ier & 2 and self.thre: self.bus.raise_irq(3)
+
+    def rd(self, r):
+        if self.lcr & 0x80 and r < 2: return self.dl[r]
+        if r == 0: return self.rx.popleft() if self.rx else 0
+        if r == 1: return self.ier
+        if r == 2:
+            if self.ier & 1 and self.ready(): return 4
+            if self.ier & 2 and self.thre: self.thre = False; return 2
+            return 1
+        if r == 5: return 0x60 | self.ready()
+        if r == 6: return 0xB0                                          # CTS, DSR, CD on
+        return {3: self.lcr, 4: self.mcr}.get(r, 0)
+    def wr(self, r, v):
+        if self.lcr & 0x80 and r < 2: self.dl[r] = v
+        elif r == 0:
+            self.nout += 1; self.thre = True
+            if self.conn: self.tx.append(v)
+        elif r == 1:
+            if v & 2 and not self.ier & 2: self.thre = True
+            self.ier = v; self.irq()
+        elif r == 3: self.lcr = v
+        elif r == 4: self.mcr = v
+
+
 class Bus:
     PIT = 1193182
     def __init__(self, emu):
@@ -173,6 +226,8 @@ class Bus:
         self.dma = [[0, 0, 0, 0] for _ in range(4)]; self.dff = 0; self.dtc = 0; self.dmask = 15; self.dmode = [0] * 4; self.page = {}
         self.keys = sorted((float(k.split(":")[0]), int(k.split(":")[1], 16), int(k.split(":")[2], 16)) for k in emu.a.key)
         self.lines = 0
+        if emu.a.no_port_log: self.note = lambda *x: None
+        self.uart = Uart(self, emu.a.tcp) if emu.a.tcp else None
         self.hw = None
         if not emu.a.no_hw:
             import uplhw
@@ -208,6 +263,7 @@ class Bus:
             _, sc, ch = self.keys.pop(0); self.e.keys.append(sc << 8 | ch); self.kb += [sc, sc | 0x80]; self.raise_irq(1)
             self.e.log("key", hex(sc))
         if self.hw: self.hw.poll(t)
+        if self.uart: self.uart.poll()
 
     def kbd_read(self):
         if self.kb: self.kblast = self.kb.popleft()
@@ -259,6 +315,7 @@ class Bus:
         if p == 0xD0: v = self.dtc; self.dtc = 0; return v
         if p in (0xC0, 0xC2, 0xC4, 0xC6, 0xC8, 0xCA, 0xCC, 0xCE):
             c = self.dma[(p - 0xC0) >> 2]; i = (p >> 1 & 1); v = c[2 + i] >> (8 if self.dff else 0) & 255; self.dff ^= 1; return v
+        if self.uart and 0x2F8 <= p < 0x300: return self.uart.rd(p & 7)
         if p in (0x3FD, 0x2FD): return 0x60
         if p in (0x3FE, 0x2FE): return 0xB0
         if p in (0x3FA, 0x2FA): return 1
@@ -275,6 +332,7 @@ class Bus:
             elif v & 0xF8 == 0x20: self.eoi(c)
             elif v & 0xF8 == 0x60: self.isr[c] &= ~(1 << (v & 7))
         elif p in (0x21, 0xA1): self.imr[p >> 7] = v
+        elif self.uart and 0x2F8 <= p < 0x300: self.uart.wr(p & 7, v)
         elif p == 0x43:
             if v >> 6 == 3: return
             c = self.pit[v >> 6]

@@ -51,21 +51,20 @@ class Emu:
         os.makedirs(a.out, exist_ok=True)
         self.logf = open(os.path.join(a.out, "emu.log"), "w", encoding="utf-8")
         self.uc = uc = Uc(UC_ARCH_X86, UC_MODE_16)
+        self.native(a.slice)
         uc.mem_map(0, 0xA0000)
         uc.mem_map(0xB0000, 0x60000)
         self.vga = devices.VGA(self)
         uc.mmio_map(0xA0000, 0x10000, self.vga.read, None, self.vga.write, None)
         self.bus = devices.Bus(self)
-        self.pending = None
         self.err = None
         self.running = True
-        self.counts = collections.Counter()
         self.seen = set()
         self.con = []
         self.keys = KeyBuffer(self)
         self.xms = {}
         self.files = {}
-        self.cwd = "UPL"; self.via = self.modes = 0; self.lasttext = 0
+        self.cwd = "UPL"; self.via = self.modes = 0; self.lasttext = self.remote = self.nextkey = self.panels = 0
         self.dta = (0, 0)
         self.finds = {}
         self.lasterr = self.strategy = self.umb = 0
@@ -81,7 +80,7 @@ class Emu:
         # INT 21h/40h to the console, ds:dx text, cx count: push regs; for each char INT 10h ah=0Eh bl=7; pop; iret
         uc.mem_write(STUB * 16 + PRINT_OFF, bytes.fromhex("50 53 51 56 57 fc 89 d6 e3 10 ac 56 51 b4 0e bb 07 00 cd 10 59 5e 49 eb ef 90 5f 5e 59 5b 58 cf"))
         uc.mem_write(0xFFFF0, b"\xea\x00\x00\x00\xf0" + b"01/01/99\x00\xfc")
-        self.w16(0x410, 0x0021); self.w16(0x413, 640); self.w16(0x463, 0x3D4)
+        self.w16(0x410, 0x0023); self.w16(0x413, 640); self.w16(0x463, 0x3D4)
         self.w16(0x400, 0x3F8); self.w16(0x402, 0x2F8); self.w16(0x408, 0x378)
         self.w16(0x41A, 0x1E); self.w16(0x41C, 0x1E); self.w16(0x480, 0x1E); self.w16(0x482, 0x3E)
         self.w8(0x449, 3); self.w16(0x44A, 80); self.w8(0x484, 24); self.w16(0x44C, 4096)
@@ -97,7 +96,6 @@ class Emu:
             w = int(self.a.watch, 16)
             uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, ad, size, v, _: self.watched.append("%04X:%04X wrote %X size %d at %05X es:bx %04X:%04X si %04X cx %04X" % (
                 self.r("cs"), self.r("ip"), v & 0xFFFFFFFF, size, ad, self.r("es"), self.r("bx"), self.r("si"), self.r("cx")) + " frame " + self.m(self.r("ss") * 16 + self.r("bp") - 14, 40).hex()), begin=w - 1, end=w)
-        uc.hook_add(UC_HOOK_INTR, self.on_intr)
         uc.hook_add(UC_HOOK_INSN, self.bus.on_in, None, 1, 0, UC_X86_INS_IN)
         uc.hook_add(UC_HOOK_INSN, self.bus.on_out, None, 1, 0, UC_X86_INS_OUT)
         uc.hook_add(UC_HOOK_MEM_UNMAPPED, self.on_unmapped)
@@ -105,8 +103,8 @@ class Emu:
 
     # ---- small helpers -------------------------------------------------------------------
     def now(self): return time.perf_counter() - self.t0
-    def r(self, n): return self.uc.reg_read(R[n])
-    def s(self, n, v): self.uc.reg_write(R[n], v)
+    def r(self, n): return self.get(self.uch, R[n])              # straight to C: unicorn's own Python layer is slow
+    def s(self, n, v): self.set(self.uch, R[n], v)
     def w8(self, a, v): self.put(a, bytes([v & 255]))
     def w16(self, a, v): self.put(a, struct.pack("<H", v & 0xFFFF))
     def w32(self, a, v): self.put(a, struct.pack("<I", v & 0xFFFFFFFF))
@@ -131,10 +129,6 @@ class Emu:
         return " < ".join(out)
 
     # ---- hooks (record only; the main loop does the work) ---------------------------------
-    def on_intr(self, uc, n, _):
-        self.pending = n
-        uc.emu_stop()
-
     def on_unmapped(self, uc, acc, addr, size, val, _):
         self.err = "unmapped access %x at %s" % (addr, self.where())
         return False
@@ -196,45 +190,58 @@ class Emu:
         self.s("sp", (sp + 2) & 0xFFFF)
         return v
 
-    def interrupt(self, n):
-        fl = self.r("fl")
-        self.push(fl); self.push(self.r("cs")); self.push(self.r("ip"))
-        self.s("fl", fl & ~(IF | TF))
-        ip, cs = struct.unpack("<HH", self.m(n * 4, 4))
-        self.s("cs", cs); self.s("ip", ip)
+    def interrupt(self, n): self.deliver(self.uch, n)
 
-    def slicer(self, limit):
-        """Return to the main loop every `limit` code blocks, so timer and keys get served."""
-        import ctypes, subprocess
+    def native(self, limit):
+        """slicer.c: returns to the main loop every `limit` code blocks, so timer and keys get served; delivers interrupts."""
+        import ctypes as C, subprocess
         from unicorn.unicorn_py3 import unicorn as impl
-        here = os.path.dirname(os.path.abspath(__file__)); dll = os.path.join(here, "slicer.dll")
-        if not os.path.exists(dll):
-            subprocess.run(["gcc", "-O2", "-shared", "-o", dll, os.path.join(here, "slicer.c")], check=True)
-        self.sl = L = ctypes.CDLL(dll)
-        ctypes.c_void_p.in_dll(L, "stop").value = ctypes.cast(impl.uclib.uc_emu_stop, ctypes.c_void_p).value
-        ctypes.c_uint32.in_dll(L, "limit").value = limit
-        ctypes.c_void_p.in_dll(L, "regs").value = ctypes.cast(impl.uclib.uc_reg_read_batch, ctypes.c_void_p).value
-        ctypes.c_uint32.in_dll(L, "trace_regs").value = self.a.trace_stack
-        h = ctypes.c_size_t(); f = impl.uclib.uc_hook_add
-        old = f.argtypes; f.argtypes = None
-        rc = f(self.uc._uch, ctypes.byref(h), ctypes.c_int(UC_HOOK_BLOCK), ctypes.cast(L.on_block, ctypes.c_void_p),
-               None, ctypes.c_uint64(1), ctypes.c_uint64(0))
+        here = os.path.dirname(os.path.abspath(__file__)); src = os.path.join(here, "slicer.c")
+        dll = os.path.join(here, "slicer.dll" if os.name == "nt" else "slicer.so")
+        fresh = lambda: os.path.exists(dll) and os.path.getmtime(dll) >= os.path.getmtime(src)
+        if not fresh():
+            tmp = "%s.%d" % (dll, os.getpid())
+            subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-o", tmp, src], check=True)
+            try: os.replace(tmp, dll)
+            except OSError:                       # another emulator is using it
+                os.remove(tmp)
+                if not fresh(): raise
+        self.sl = L = C.CDLL(dll); self.uch = self.uc._uch; lib = impl.uclib
+        for k, f in dict(stop=lib.uc_emu_stop, regs=lib.uc_reg_read_batch, rread=lib.uc_reg_read, rwrite=lib.uc_reg_write,
+                         mread=lib.uc_mem_read, mwrite=lib.uc_mem_write).items():
+            C.c_void_p.in_dll(L, k).value = C.cast(f, C.c_void_p).value
+        for k, v in dict(limit=limit, trace_regs=self.a.trace_stack, stub_seg=STUB).items(): C.c_uint32.in_dll(L, k).value = v
+        for k in ("ip", "cs", "ss", "sp", "fl"): C.c_int.in_dll(L, "r_" + k).value = R[k]
+        self.get, self.set, self.deliver = L.get, L.set, L.deliver
+        self.get.argtypes = [C.c_void_p, C.c_int]; self.get.restype = C.c_uint32
+        self.set.argtypes = [C.c_void_p, C.c_int, C.c_uint32]; self.set.restype = None
+        self.deliver.argtypes = [C.c_void_p, C.c_uint32]; self.deliver.restype = C.c_uint32
+        f = lib.uc_hook_add; old = f.argtypes; f.argtypes = None
+        for kind, fn in ((UC_HOOK_BLOCK, L.on_block), (UC_HOOK_INTR, L.on_intr)):
+            rc = f(self.uch, C.byref(C.c_size_t()), C.c_int(kind), C.cast(fn, C.c_void_p), None, C.c_uint64(1), C.c_uint64(0))
+            if rc: raise RuntimeError("native hook: %d" % rc)
         f.argtypes = old
-        if rc: raise RuntimeError("block hook: %d" % rc)
-        self.blocks = lambda: ctypes.c_uint64.in_dll(L, "blocks").value
+        self.stopped = C.c_int.in_dll(L, "stopped"); self.failed = C.c_int.in_dll(L, "failed")
+        self.blocks = lambda: C.c_uint64.in_dll(L, "blocks").value
+        self.counts = lambda: collections.Counter({i: v for i, v in enumerate((C.c_uint64 * 256).in_dll(L, "counts")) if v})
 
     def run(self):
-        self.slicer(self.a.slice)
         end, shot = self.a.seconds, self.a.shot
         try:
+            t1 = time.perf_counter(); self.busy = 0.0
             while True:
+                d = time.perf_counter() - t1
+                if self.a.slow > 1:              # behave like a computer `slow` times slower
+                    while time.perf_counter() - t1 < d * self.a.slow: pass
+                t1 = time.perf_counter()
                 t = self.now()
-                if t > end:
+                if t > min(end, self.a.seconds):
                     self.log("time limit"); break
                 if t > shot:
                     self.snapshot("t%03d" % shot); shot += self.a.shot
                 self.bus.poll(t)
-                if self.modes == 1: self.boot_keys()
+                if self.modes == 1: self.boot_keys(); self.panels = time.time()
+                elif self.a.tcp and self.modes > 1 and self.remote < 6: self.go_remote()
                 if self.r("fl") & IF and (self.r("cs") != STUB or self.r("ip") > 0x900):
                     v = self.bus.irq()
                     if v is not None:
@@ -242,19 +249,17 @@ class Emu:
                 cs, ip = self.r("cs"), self.r("ip")
                 if cs == STUB and (ip < 0x400 or ip in (0x900, 0x901, XMS_OFF, XMS_OFF + 1)):   # HLT may leave ip on or after it
                     self.stub(ip); continue
-                self.pending = None
+                self.stopped.value = -1
                 try:
                     self.uc.emu_start(cs * 16 + ip, 0xFFFFFFFF)
                 except UcError as e:
-                    if self.pending is None:
+                    if self.stopped.value < 0:
                         self.log("CPU ERROR", e, self.err, self.where(), self.m(self.r("cs") * 16 + self.r("ip"), 16).hex())
                         self.log("callers", self.callers())
                         break
                 if self.bus.fault:
                     raise self.bus.fault
-                if self.pending is not None:
-                    self.counts[self.pending] += 1
-                    self.interrupt(self.pending)
+                if self.failed.value: raise RuntimeError("no memory for the stack of an interrupt, at " + self.where())
         except Exit as e:
             self.log("EXIT", e)
         finally:
@@ -304,7 +309,7 @@ class Emu:
 
     def int1c(self): pass
     def int09(self): self.bus.kbd_read(); self.bus.eoi(0)
-    def int11(self): self.s("ax", 0x0021)
+    def int11(self): self.s("ax", 0x0023)      # equipment; bit 1 = FPU: without it every FP instruction stays a slow INT 34h-3Dh
     def int12(self): self.s("ax", 640)
     def int20(self): raise Exit("int 20")
     def int28(self): pass
@@ -429,6 +434,16 @@ class Emu:
 
     def tty(self, c): self.con.append(chr(c)); self.lasttext = time.time()
 
+    def go_remote(self):
+        """--tcp: once the panels are up, OPTIONS -> Remote via -> COM2, by key press like an operator."""
+        t = time.time()
+        if t - self.lasttext < 0.0 or t < self.nextkey or self.keys: return
+        if self.remote == 0:
+            if "Press SELECT" not in "".join(self.con[-3000:]) or t - self.panels < 5: return
+            self.log("setting Remote via COM2")
+        if self.remote == 5: self.log("remote control ready on TCP port %d" % self.a.tcp); self.logf.flush(); self.remote = 6; return
+        self.keys.append((0x1800, 0x3920, 0x5000, 0x1C0D, 0x011B)[self.remote]); self.remote += 1; self.nextkey = t + 1.0
+
     def boot_keys(self):
         """Press ENTER at the start-up prompts (blank EEPROM, no analog boards...) once one has stood for 0.3 s."""
         if self.modes != 1 or self.a.no_boot_keys or self.keys or time.time() - self.lasttext < 0.3: return
@@ -492,7 +507,7 @@ class Emu:
         parts = []
         for x in p.split("\\"):
             if x == "..": parts = parts[:-1]
-            elif x not in ("", "."): parts.append(x)
+            elif x not in ("", "."): parts.append(x if os.name == "nt" else x.upper())     # the backup is all upper case
         return os.path.join(self.a.cdrive, *parts)
 
     def fail(self, e): self.cf = 1; self.s("ax", e); self.lasterr = e
@@ -727,7 +742,7 @@ class Emu:
         t = self.m(0xB8000, 4000)[::2].decode("cp437")
         self.log("text screen:\n" + "\n".join(x for x in (t[i:i + 80].rstrip() for i in range(0, 2000, 80)) if x))
         self.log("console:", "".join(self.con)[-3000:])
-        self.log("%.1f M code blocks" % (self.blocks() / 1e6)); self.log("int counts", dict(self.counts.most_common(12)))
+        self.log("%.1f M code blocks" % (self.blocks() / 1e6)); self.log("int counts", dict(self.counts().most_common(12)))
         self.log("unhandled", dict(self.unhandled))
         self.bus.report()
         self.logf.close()
@@ -748,6 +763,11 @@ if __name__ == "__main__":
     ap.add_argument("--no-hw", action="store_true", help="leave SERPA/PERIF2 out (reads give FFFF)")
     ap.add_argument("--mux", default="56", help="hex, SERPA status pins 0-6")
     ap.add_argument("--key", action="append", default=[], help="TIME:SCANCODE:ASCII hex, e.g. 20:1C:0D")
+    ap.add_argument("--no-port-log", action="store_true", help="don't log hardware accesses: much faster")
+    ap.add_argument("--slow", type=float, default=1, help="run this many times slower, to find out how fast a computer it needs")
+    ap.add_argument("--once", action="store_true", help="stop when the TCP client disconnects")
+    ap.add_argument("--dsp-log", type=int, default=40, help="log this many reads of each DSP variable")
+    ap.add_argument("--tcp", type=int, default=0, help="virtual COM2 on this local TCP port, and switch to Remote via COM2")
     ap.add_argument("--no-boot-keys", action="store_true", help="don't press ENTER at the start-up prompts")
     ap.add_argument("--panel", action="append", default=[], help="front-panel button TIME:ROWCOL hex, e.g. 25:42 (table in README)")
     ap.add_argument("--knob", action="append", default=[], help="turn the knob TIME:STEPS, e.g. 25:-3")

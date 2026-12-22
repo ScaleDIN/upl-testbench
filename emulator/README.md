@@ -1,8 +1,11 @@
 # UPL firmware emulator (feasibility test)
 
+State and next steps: `HANDOFF.md`.
+
 Runs the original `UPL_UI.EXE` 3.06 on a PC with **faked** measurement hardware, to find out whether a
 Raspberry Pi (or similar) plus an FPGA on the ISA slot could replace a dead CPU board. **It can't measure
-anything:** the DSP programs are loaded but not run, so every value is meaningless.
+anything:** the DSP programs are loaded but not run. Readings come from a made-up signal: the generator's tone
+through a 10 kHz low-pass.
 
 ![The firmware's own screen, Channel menu open](screen.png)
 
@@ -17,10 +20,15 @@ anything:** the DSP programs are loaded but not run, so every value is meaningle
 - `--key TIME:SCAN:ASCII`: PC keyboard, e.g. `21:1C:0D` for ENTER.
 - Start-up prompts (blank EEPROM, no analog boards) get ENTER automatically; `--no-boot-keys` leaves them waiting.
   The panels are ready after about 15 s.
+- `--tcp 5025`: virtual COM2. The emulator sets OPTIONS -> Remote via COM2 itself (about 20 s after start, log line
+  "remote control ready"); then every script here works with `--port socket://localhost:5025`, for example
+  `py upl_capture.py --port socket://localhost:5025 --timeout 30 nsweep --points 10`. `--once`: stop when the client leaves.
+- `--slow N`: behave like a computer N times slower. `--no-port-log`: skip `ports.log`.
 - `--no-hw`: no hardware; the firmware stops with "Cannot boot DSP 0!".
 - `--trace-stack`, `--watch ADDR`, `--trace-xms`: debugging.
 
-Needs `unicorn`, `capstone`, `numpy`, `Pillow` and `gcc` (builds `slicer.dll` on first run). Windows only as written.
+Needs `unicorn`, `capstone`, `numpy`, `Pillow`, `pyserial` and `gcc` (builds `slicer.dll`/`.so` on first run). Written to run
+on Linux too, but only run on Windows so far.
 Output: `emu.log`, `ports.log` (every I/O access), `ports_summary.txt`, `dsp.log` (DSP commands by name), `screen_*.png`.
 
 | File | What |
@@ -28,6 +36,7 @@ Output: `emu.log`, `ports.log` (every I/O access), `ports_summary.txt`, `dsp.log
 | `upl_emu.py` | CPU loop, DOS, BIOS, XMS, loader |
 | `devices.py` | VGA, interrupt/timer/DMA/keyboard chips, port log |
 | `uplhw.py` | fake SERPA, PERIF2, EEPROM, setup RAM, DSP loader protocol |
+| `bench.py` | speed test, see below |
 | `slicer.c` | native hook that hands control back for the timer |
 | `udis.py`, `c3xdis.py` | x86 and TMS320C3x listers used for the analysis |
 
@@ -38,9 +47,50 @@ knob work: picking channel 2 in the Channel menu switches the panel to Ch2.
 
 ## Open
 - The fake EEPROM is blank, so the firmware reports "A new and empty EEPROM on Analog Board has been detected!".
-- Not tried: sweeps, the DMA block transfer, remote control (COM2/GPIB), real timing, real DSP code.
+- Not tried: GPIB, digital instruments (D48), zoom FFT, real timing, real DSP code. FFT levels are not scaled to volts.
+- Options B1, B5 and B29 are missing from `*OPT?`: their boards aren't faked.
 - R&S's drivers (`STRINX`, `GRAPHX`...) aren't loaded.
 - A screenshot can catch a line half redrawn.
+
+## Is this computer fast enough? (stage 1 of the Pi + FPGA idea)
+
+    python3 -m pip install unicorn capstone numpy pillow pyserial
+    python3 emulator/bench.py --disk results/DISK
+
+It works on a temporary copy, boots the firmware, runs `*IDN?`, `*RST`, readings, a sweep and an 8k FFT over SCPI, and
+checks the answers. For comparison, the real UPL took 4.9 s for a 10-point sweep (2026-09-23).
+
+| | Boot | `*RST` | 10-point sweep | 8k FFT incl. setup | Answers |
+|---|---|---|---|---|---|
+| **Raspberry Pi 4, 1.5 GHz** (1 run) | 40 s | 8.3 s | 4.0 s | 12 s | all right |
+| This desktop PC (2 runs, side by side) | 17 s | 1.0 s | 2.3 s | 2.8 s | all right |
+| PC made 6x slower (1 run) | 45 s | 10 s | 3.6 s | 13 s | all right |
+| *Before interrupts moved to C:* Pi 4 (1 run) | 53 s | 13 s | 7.2 s | 17 s | all right |
+| *Before the FPU fix too:* Pi 4 (1 run) | 88 s | 31 s | 9.6 s | 123 s | all right |
+| PC made 6x slower | 141 s | 49 s | 16 s | 155 s | all right |
+| PC made 10x slower | 260 s | 73 s | 19 s | 297 s | all right |
+
+A slower computer makes it sluggish, not wrong: no timeout or error up to 10x. The Pi (Rev 1.1, 64-bit Debian 13, Python
+3.13, 2026-12-22) needed no porting; one core fully used, 52 C, no throttling.
+
+**The FPU fix:** the fake BIOS equipment word (40:10h, INT 11h) must have **bit 1 set, "FPU fitted"**. Without it the
+firmware's Borland runtime emulates floating point in software: about 690,000 `INT 34h-3Dh` calls per run, each through
+Python. With it, each call is replaced by a real x87 instruction the first time it runs (28,000 calls), like on the real UPL.
+
+**Interrupts in C** (`slicer.c`, `on_intr`): one whose handler is firmware code is delivered inside the emulation; only our
+own DOS and BIOS stubs stop the CPU and go to Python. Python reads registers through `slicer.c` too, not unicorn's slow layer.
+Same DSP settings, screen, button and knob behaviour as before. The library is rebuilt by itself when `slicer.c` is newer.
+
+**What's left** (not profiled again): the CPU emulation, already C; DOS/BIOS calls, above all the clock (INT 1Ah) and the
+keyboard poll (INT 16h); VGA and port callbacks.
+
+## How the firmware measures
+- START `DUAL_RMS` / `DUAL_SAMPLE` on DSP-B, wait for `C0_RMS_READY`, read `C0_MEASURE_VAL` (sum of squares), `_TIME`, `_LIN`.
+- FFT: `WINDOW`, `DUAL_SAMPLE`, `FFT`, `REVERS_LOG`, then the data by DMA channel 6 (3744 lines = 7488 words) or a block
+  read. A result vector is 7 words: count, address, 0 = even X spacing, X step, X start, minimum, maximum.
+- Generator frequency: phase step of a 4096-point table, `80990Bh` (integer part) and `O0_GENTAB` (fraction).
+- Status register 1390h bit 9 is the generator board's alarm (GINT, **active low**), bit 10 a PERIF2 event. With bit 9
+  stuck at 0 the firmware shows GEN OVERLOAD and restarts every measurement for ever.
 
 ## Screen text
 The firmware hooks INT 10h (`0884:0125`) and draws console text itself in mode 12h, so console output has to go

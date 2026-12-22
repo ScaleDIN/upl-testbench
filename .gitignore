@@ -39,3 +39,4 @@ __pycache__/
 
 # emulator: built from slicer.c on first run
 /emulator/slicer.dll
+/emulator/slicer.so
