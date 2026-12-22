@@ -19,8 +19,8 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 - **Interrupts are delivered in C** (`slicer.c`), checked against the old version: DSP settings, screen, button, knob.
 - **Profiling found the big slowdown was our bug:** the fake BIOS said "no FPU". Fixed in `upl_emu.py` (one bit); the FFT step
   went from 123 to 17 s on the Pi (12 s with the interrupts in C).
-- The Pi was borrowed from another project: everything is in `~/upl-emu` (own `venv`), its services were left running.
-  It holds a copy of `results/DISK/UPL`; delete the folder when finished with it. `prof.sh` and `ana.py` there are the profiler.
+- The Pi was borrowed from another project and has been cleaned up. To repeat: copy `*.py`, `emulator/` and the disk copy over,
+  make a venv, follow `README.md`. Profiled with `py-spy record --native -p PID` in 15 s slices.
 - **Stage 1 on this PC** (`bench.py`, all checks right, also at 6x and 10x slower): SCPI over a virtual COM2 (`--tcp`),
   `*RST`, single readings, sweep, 8k FFT over DMA channel 6. `../upl_capture.py` takes `--port socket://localhost:5025`.
 
