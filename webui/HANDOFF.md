@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (pushed up to `caf601e`, not merged into `master`)
+**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (pull request into `master` open, not merged into `master`)
 
 ## Done
 - Commit "webui: safe Stop, live output, AI prompts, and form/save fixes": dry-run tested.
