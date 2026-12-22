@@ -15,8 +15,11 @@ Routes (wired by server.py):
   GET  /api/wizard/blocks           the palette
   POST /api/wizard/generate         {name,title,desc,blocks} -> {ok, source, filename}
   POST /api/wizard/ai_prompt        {name,title,desc,blocks?} -> {prompt, filename}
-  POST /api/wizard/save             {name, source} -> {ok, id} (writes measurements/<name>.py)
+  POST /api/wizard/save             {name, source, overwrite?} -> {ok, id} (writes measurements/<name>.py;
+                                    never over a script that came with the project)
 """
+import ast
+import importlib.util
 import json
 import os
 import re
@@ -25,6 +28,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MEAS = os.path.join(ROOT, "measurements")
+PROTECTED = set()      # names of the built-in scripts; set by server.py
 
 
 # --------------------------------------------------------------------------- block vocabulary
@@ -101,9 +105,9 @@ def _body_for(block, params):
         L += ["upl.write(\"SENS1:FUNC '%s'\")" % _f(params, "fn", "RMS")]
     elif t == "measure":
         nm = _slug(_f(params, "name", "level"))
+        rd = 'rep.info("%s CH{0}", num(upl, "SENS:DATA{1}?"))' % nm
         L += ['upl.write("INIT:CONT OFF;*WAI")',
-              'rep.info("%s CH1", num(upl, "SENS:DATA?"))' % nm,
-              'rep.info("%s CH2", num(upl, "SENS:DATA2?"))' % nm]
+              rd.format(1, ""), rd.format(2, 2)]
     elif t == "sweep_freq":
         fn = _f(params, "fn", "RMS")
         start, stop = _num(params, "start", 20), _num(params, "stop", 20000)
@@ -127,11 +131,11 @@ def _body_for(block, params):
     elif t == "delay":
         L += ["time.sleep(%g)" % _num(params, "seconds", 0.3)]
     elif t == "raw":
-        cmd = str(_f(params, "cmd", "")).replace('"', '\\"')
+        cmd = str(_f(params, "cmd", "")).strip()
         if params.get("read"):
-            L += ['rep.info("%s", upl.query("%s"))' % (_slug(cmd)[:20] or "reply", cmd)]
+            L += ['rep.info("%s", upl.query(%s))' % (_slug(cmd)[:20] or "reply", json.dumps(cmd))]
         else:
-            L += ['upl.write("%s")' % cmd]
+            L += ['upl.write(%s)' % json.dumps(cmd)]
     return L
 
 
@@ -179,7 +183,7 @@ def main():
     add_output_args(p, default_label="{name}")
     a = p.parse_args()
     upl = DryRunUPL() if a.dry_run else connect(a.port)
-    with Run("{name}", label=a.label, outdir=a.outdir, title="{title}") as rep:
+    with Run("{name}", label=a.label, outdir=a.outdir, title={title_lit}) as rep:
 {body}
 
 
@@ -199,7 +203,9 @@ def generate(name, title, desc, blocks):
             body_lines.append("        " + ln)
     if not body_lines:
         body_lines = ['        print("empty test -- add some blocks")']
-    src = SKELETON.format(name=name, title=title or name, desc=(desc or "").strip() or "(no description)",
+    doc = lambda s: s.replace("\\", "/").replace('"', "'").strip()      # safe inside the docstring
+    src = SKELETON.format(name=name, title=doc(title or name), title_lit=json.dumps(title or name),
+                          desc=doc(desc or "") or "(no description)",
                           date=time.strftime("%Y-%m-%d"), body="\n".join(body_lines))
     return {"ok": True, "source": src, "filename": "measurements/%s.py" % name}
 
@@ -246,12 +252,31 @@ def ai_prompt(name, title, desc, blocks=None):
 
 
 # --------------------------------------------------------------------------- save
-def save(name, source):
+def _name_taken(name):
+    """A new measurements/<name>.py would hide a module of that name from every script there."""
+    if name.lower() in PROTECTED or os.path.exists(os.path.join(ROOT, name + ".py")):
+        return True
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def save(name, source, overwrite=False):
     name = _slug(name)
-    if not source or "def main" not in source:
-        return {"ok": False, "error": "that doesn't look like a complete script"}
+    source = re.sub(r"\A\s*```\w*\n|\n```\s*\Z", "", source or "")      # AIs add fences regardless
+    if "def main" not in source or "add_output_args" not in source:
+        return {"ok": False, "error": "that doesn't look like a complete test script"}
+    try:
+        ast.parse(source)
+    except (SyntaxError, ValueError) as e:
+        return {"ok": False, "error": "the script has a syntax error: %s" % e}
+    if _name_taken(name):
+        return {"ok": False, "error": "%s is the name of a built-in script; pick another" % name}
     os.makedirs(MEAS, exist_ok=True)
     path = os.path.join(MEAS, name + ".py")
+    if os.path.exists(path) and not overwrite:
+        return {"ok": False, "exists": True, "error": "There is already a test called %s." % name}
     rel = "measurements/%s.py" % name
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(source)
@@ -276,6 +301,7 @@ def handle_post(h, path, body):
                               body.get("desc", ""), body.get("blocks")))
         return True
     if path == "/api/wizard/save":
-        h._send(200, save(body.get("name", ""), body.get("source", "")))
+        h._send(200, save(body.get("name", ""), body.get("source", ""),
+                         body.get("overwrite") is True))
         return True
     return False

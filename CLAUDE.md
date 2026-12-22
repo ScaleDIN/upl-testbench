@@ -21,6 +21,20 @@ catalogued in this pass: a substantial **NAD M51 DAC** control module + test sui
 (`nad_m51.py` + `measurements/m51_*.py`) that was built earlier in the project but not previously
 described in this log in detail — see `README.md` for what each one does and how to run it.
 
+## Web UI: fixes and AI prompts (2026‑12‑22) — dry runs only, not yet run live
+
+- **Stop no longer kills the script** (a kill mid-block over GPIB hung UPL_UI, 2026‑09‑24).
+  `graceful_stop.py`: the server creates a stop file; `upl_capture`'s I/O methods are `@guarded`, so the
+  request waits for the current one, then mutes the generator (only if the script sent a `SOUR` command:
+  `SOUR:FUNC SIN`, `SOUR:VOLT 1e-20 V`, `SOUR:VOLT 0 FS`; the UPL should reject whichever doesn't fit) and
+  raises KeyboardInterrupt. Inactive for scripts run by hand. **Check the mute on the real UPL.**
+- Also fixed: output wasn't live (child stdout was buffered), the run label never reached the script,
+  prompts couldn't be answered, other websites could POST to the server, "+ New test" could overwrite
+  built-in scripts. **The analog form's `lowd` box was pre-ticked, so every run from that form passed the
+  flag that turns the B1 generator off** (guided runs weren't affected).
+- New: `webui/ai.py`, copy-and-paste prompts for a test plan (JSON, checked against argparse) and for
+  explaining a run. Its pitfalls and limits text is written by hand from this file; keep it in step.
+
 ## Results folders and reports (2026‑09‑24)
 
 Every measurement script now writes **one folder per run**, `results/<test>/<label>_<YYYYMMDD-HHMMSS>/`,

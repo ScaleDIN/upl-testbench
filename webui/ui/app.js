@@ -7,7 +7,8 @@
   // objects like args/answers), so use this JSON poster for every POST to the server.
   const jpost = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) });
   window.jpost = jpost;
-  let TESTS = [], GROUPS = [], CUR = null, CURSUB = null, ES = null, AUDIO = null;
+  let TESTS = [], GROUPS = [], CUR = null, CURSUB = null, ES = null, CLK = null;
+  const AUDIO = {};   // cached device lists: {out: [...], in: [...]}
 
   // ---------------------------------------------------------------- connection
   // The dropdown value is a tagged string: "s:COM2" serial, "r:GPIB0::20::INSTR" a discovered
@@ -163,16 +164,18 @@
     if (fc.querySelector('[data-audio]')) fillAudio();
   }
 
-  // Fill any audio-output picker (the USB-DAC --device field) from /api/audio, cached.
+  // Fill the --device picker with this PC's outputs (a DAC) or inputs (an ADC), cached. The scan
+  // takes a moment, so a value set meanwhile (openInForm) waits in data-want.
   async function fillAudio() {
-    if (!AUDIO) {
-      try { AUDIO = (await K.getJSON('/api/audio', 22000)).outputs || []; } catch (e) { AUDIO = []; }
-    }
-    document.querySelectorAll('select[data-audio]').forEach((sel) => {
-      const cur = sel.value;
-      const opts = ['<option value="">(pick the DAC output)</option>'].concat(
-        AUDIO.map(([i, name, rate]) => '<option value="' + i + '">' + K.esc(i + ' — ' + name) + '</option>'));
-      if (!AUDIO.length) opts.push('<option value="" disabled>no WASAPI outputs found</option>');
+    document.querySelectorAll('select[data-audio]').forEach(async (sel) => {
+      const isIn = sel.dataset.audio === 'in', key = isIn ? 'in' : 'out';
+      if (!AUDIO[key]) {
+        try { const d = await K.getJSON(isIn ? '/api/audio-in' : '/api/audio', 22000); AUDIO[key] = d.inputs || d.outputs || []; } catch (e) { AUDIO[key] = []; }
+      }
+      const list = AUDIO[key], cur = sel.dataset.want || sel.value;
+      const opts = ['<option value="">(pick the ' + (isIn ? 'ADC input' : 'DAC output') + ')</option>'].concat(
+        list.map(([i, name, rate]) => '<option value="' + i + '">' + K.esc(i + ' — ' + name) + '</option>'));
+      if (!list.length) opts.push('<option value="" disabled>no WASAPI ' + (isIn ? 'inputs' : 'outputs') + ' found</option>');
       sel.innerHTML = opts.join('');
       sel.value = cur;
     });
@@ -187,14 +190,16 @@
     const lab = '<label for="f_' + o.dest + '">' + K.esc(o.positional ? o.dest : name) + '</label>';
     let ctrl;
     if (o.dest === 'device') {
-      // the PC audio OUTPUT for --source pc: a picker of WASAPI outputs (filled after render)
-      ctrl = '<div><select id="f_device" data-audio="1"><option value="">(scanning outputs…)</option></select>'
-        + '<div class="hh">the USB DAC’s Windows output (WASAPI exclusive) — set its volume to 100% and turn off enhancements</div></div>';
+      // a picker of WASAPI outputs, or inputs where the script says so (filled after render)
+      const isIn = /\binput\b/i.test(o.help || '');
+      ctrl = '<div><select id="f_device" data-audio="' + (isIn ? 'in' : 'out') + '"><option value="">(scanning…)</option></select>'
+        + '<div class="hh">' + (isIn ? 'the ADC’s Windows recording input (WASAPI)' : 'the USB DAC’s Windows output (WASAPI exclusive) — set its volume to 100% and turn off enhancements') + '</div></div>';
       row.innerHTML = lab + ctrl;
       return row;
     }
     if (o.is_flag) {
-      ctrl = '<span><input type="checkbox" id="f_' + o.dest + '"' + (o.default === true ? ' checked' : '') + '> <span class="hh">' + K.esc(o.help || '') + '</span></span>';
+      // ticked = "pass this flag"; never pre-ticked: default true belongs to a --no-... flag
+      ctrl = '<span><input type="checkbox" id="f_' + o.dest + '"> <span class="hh">' + K.esc(o.help || '') + '</span></span>';
       row.innerHTML = ctrl + lab;  // checkbox first for flags
     } else if (o.choices) {
       const opts = (o.positional ? [] : ['']).concat(o.choices)
@@ -242,48 +247,71 @@
   function openRun() {
     $('runcard').style.display = '';
     $('runout').textContent = '';
-    $('reportframe').style.display = 'none'; $('reportlink').style.display = 'none';
+    $('reportframe').style.display = 'none'; $('reportlink').style.display = 'none'; $('explainbtn').style.display = 'none';
     $('runcard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    stream();
+    stream(CUR ? CUR.title + (CURSUB ? ' / ' + CURSUB : '') : '', 0);
   }
 
   function setStatus(s) { K.pill('runstatus', s, s); $('runstatus').className = 'pill ' + s; $('runstatus').textContent = s; }
 
-  function stream() {
+  // title, and seconds already run (a page reloaded mid-run). The server sends every line so far
+  // first, also when the browser reconnects by itself, so each connection starts from empty.
+  function stream(title, elapsed) {
     if (ES) { ES.close(); ES = null; }
-    $('runtitle').textContent = CUR ? CUR.title + (CURSUB ? ' / ' + CURSUB : '') : '';
-    setStatus('running'); $('stopbtn').style.display = '';
-    const out = $('runout');
-    const t0 = Date.now();
-    const clk = setInterval(() => { if ($('runstatus').textContent === 'running') $('runclock').textContent = K.clock((Date.now() - t0) / 1000, true); }, 1000);
-    ES = new EventSource('/api/run/stream');
-    ES.onmessage = (e) => {
-      const line = JSON.parse(e.data);
+    clearInterval(CLK);
+    $('runtitle').textContent = title;
+    setStatus('running'); stopButtons(true, false); $('askrow').style.display = 'none';
+    const out = $('runout'), t0 = Date.now() - elapsed * 1000;
+    const tick = () => { $('runclock').textContent = K.clock((Date.now() - t0) / 1000, true); };
+    tick(); CLK = setInterval(tick, 1000);
+    let part = null, ask = null;
+    const show = (fn) => {
       const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
-      out.textContent += line + '\n';
+      if (part) { part.remove(); part = null; }
+      clearTimeout(ask);
+      fn();
       if (atBottom) out.scrollTop = out.scrollHeight;
     };
-    ES.addEventListener('done', (e) => {
+    const es = ES = new EventSource('/api/run/stream');
+    es.onopen = () => { out.textContent = ''; part = null; };
+    es.onmessage = (e) => show(() => out.append(JSON.parse(e.data) + '\n'));
+    // text with no newline that stays: the script is asking for something
+    es.addEventListener('partial', (e) => show(() => {
+      part = document.createElement('span'); part.className = 'partial'; part.textContent = JSON.parse(e.data);
+      out.appendChild(part);
+      ask = setTimeout(() => { if (ES === es && $('askrow').style.display === 'none') { $('askrow').style.display = ''; $('askin').focus(); } }, 500);
+    }));
+    es.addEventListener('done', (e) => {
       const d = JSON.parse(e.data);
-      setStatus(d.status || 'complete'); $('stopbtn').style.display = 'none';
-      clearInterval(clk);
-      ES.close(); ES = null;
+      clearTimeout(ask); clearInterval(CLK);
+      setStatus(d.status || 'complete'); stopButtons(false, false); $('askrow').style.display = 'none';
+      es.close(); ES = null;
       if (d.result_href) {
         const href = '/results/' + d.result_href;
         $('reportlink').href = href; $('reportlink').style.display = '';
+        $('explainbtn').style.display = ''; $('explainbtn').onclick = () => explainRun(d.result_href, $('explainbtn'));
         const fr = $('reportframe'); fr.src = href; fr.style.display = '';
       }
       loadRuns();
     });
-    ES.onerror = () => { /* keep the last lines; server closes on done */ };
   }
-  $('stopbtn').onclick = () => jpost('/api/run/stop', {});
+  // Stop asks the script to finish its current reading; only then is Force stop offered
+  function stopButtons(running, stopping) {
+    $('stopbtn').style.display = running ? '' : 'none';
+    $('stopbtn').disabled = stopping; $('stopbtn').textContent = stopping ? 'Stopping…' : 'Stop';
+    $('forcebtn').style.display = running && stopping ? '' : 'none';
+  }
+  $('stopbtn').onclick = () => { stopButtons(true, true); jpost('/api/run/stop', {}); };
+  $('forcebtn').onclick = () => {
+    if (confirm('End the test at once? In the middle of a GPIB transfer this can hang the UPL until you switch it off and on.')) jpost('/api/run/stop', { force: true });
+  };
+  $('askrow').onsubmit = (e) => { e.preventDefault(); jpost('/api/run/input', { text: $('askin').value }); $('askin').value = ''; };
 
   // resume a run already in progress (e.g. after a page reload)
   async function resume() {
     try {
       const s = await K.getJSON('/api/run/status');
-      if (s.status === 'running') { $('runcard').style.display = ''; $('runtitle').textContent = s.title || ''; $('runout').textContent = s.lines.join('\n') + '\n'; setStatus('running'); $('stopbtn').style.display = ''; stream(); }
+      if (s.status === 'running') { $('runcard').style.display = ''; stream(s.title || '', s.elapsed || 0); if (s.stopping) stopButtons(true, true); }
     } catch (e) {}
   }
 
@@ -298,7 +326,11 @@
         a.innerHTML = '<span class="st ' + K.esc(st) + '">' + K.esc(st) + '</span> <span class="rt">' + K.esc(r.label || r.test) + '</span>'
           + '<div class="rh">' + K.esc((r.test || '') + ' · ' + (r.started || '')) + '</div>'
           + (r.headline ? '<div class="rh">' + K.esc(r.headline) + '</div>' : '');
-        box.appendChild(a);
+        const row = document.createElement('div'); row.className = 'run'; row.appendChild(a);
+        const x = document.createElement('button'); x.className = 'hbtn'; x.textContent = 'Explain with AI';
+        x.title = 'Copies this result as a prompt; paste it into any AI';
+        x.onclick = () => explainRun(r.href, x); row.appendChild(x);
+        box.appendChild(row);
       });
       if (!box.children.length) box.innerHTML = '<p class="mut">No runs yet.</p>';
     } catch (e) {}
@@ -324,11 +356,14 @@
     return null;
   };
   // open the full form for a test, pre-filling some fields (so guided -> "tweak in form" works)
-  window.openInForm = (id, sub, args) => {
+  window.hasTest = (id) => TESTS.some((x) => x.id === id && x.spec.ok);
+  window.canDryRun = (id) => TESTS.some((x) => x.id === id && (x.spec.options || []).some((o) => o.dest === 'dry_run'));
+  window.openInForm = (id, sub, args, label) => {
     const t = TESTS.find((x) => x.id === id); if (!t) return;
     selectTest(t);
     if (sub && $('subsel')) { $('subsel').value = sub; $('subsel').onchange(); }
-    Object.entries(args || {}).forEach(([k, v]) => { const el = $('f_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+    Object.entries(args || {}).forEach(([k, v]) => { const el = $('f_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else { el.value = v; if (el.dataset.audio) el.dataset.want = v; } });
+    if (label && $('labelf')) $('labelf').value = label;
     $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 

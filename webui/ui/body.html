@@ -45,6 +45,16 @@
   </aside>
 
   <section class="work">
+    <details class="card" id="d-ai" open>
+      <summary>Not sure what to run? Ask your AI</summary>
+      <label class="ailbl" for="aiwant">What do you want to find out?</label>
+      <textarea id="aiwant" rows="2" placeholder="e.g. Is my USB dongle as good as the Audio Science Review measurement? It's plugged into this PC."></textarea>
+      <div class="bar"><button id="aicopy" title="Copies your question plus every test this page can run; paste it into ChatGPT, Claude or any AI">Copy AI prompt</button><span class="msg" id="aimsg"></span></div>
+      <textarea id="aireply" rows="3" spellcheck="false" aria-label="The AI's reply" placeholder="Paste the AI's reply here"></textarea>
+      <div class="bar"><button id="aicheck" class="hbtn">Check the plan</button></div>
+      <div id="aiplan"></div>
+    </details>
+
     <div class="card" id="formcard">
       <p class="mut">Pick a test on the left to set it up and run it.</p>
     </div>
@@ -56,9 +66,16 @@
         <span class="mut" id="runclock"></span>
         <span class="sp"></span>
         <button id="stopbtn" class="d" style="display:none">Stop</button>
+        <button id="forcebtn" class="d" style="display:none" title="Ends the script at once. In the middle of a GPIB transfer this can hang the UPL until it is switched off and on.">Force stop</button>
+        <button id="explainbtn" class="hbtn" style="display:none" title="Copies this result plus what limits the UPL; paste it into any AI">Copy AI prompt to explain this</button>
         <a id="reportlink" target="_blank" style="display:none"><button>Open report &#x2197;</button></a>
       </div>
       <pre id="runout" aria-live="polite"></pre>
+      <form class="bar" id="askrow" style="display:none">
+        <label for="askin" id="asklbl">The test is waiting for you:</label>
+        <input id="askin" autocomplete="off" placeholder="type an answer, or leave empty">
+        <button>Send (Enter)</button>
+      </form>
       <iframe id="reportframe" style="display:none" title="Report"></iframe>
     </section>
   </section>

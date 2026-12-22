@@ -13,17 +13,26 @@ Routes
   POST /api/run               start a run {test, sub, args, label}; 409 if one is active
   GET  /api/run/status        the active (or last) run: status, lines offset, result href
   GET  /api/run/stream        Server-Sent Events: live stdout, then a 'done' event
-  POST /api/run/stop          terminate the active run
+  POST /api/run/stop          ask the run to stop after its current reading; {force: true} kills it
+  POST /api/run/input         {text}: a line for a script that is waiting for Enter
+  POST /api/ai/plan_prompt    {want} -> a prompt for any AI, asking for a test plan as JSON
+  POST /api/ai/plan_check     {text} -> the AI's reply checked against the real scripts
+  POST /api/ai/explain_prompt {href, question} -> a prompt asking an AI to explain a finished run
+
+Every POST must be JSON from this page itself (see _allowed): the server runs scripts, so another
+website open in the same browser must not be able to reach it.
   GET  /results/<path>        read-only results files (report.html, plots, csv)
   (wizard routes are added by webui/wizard/__init__.py if present)
 """
 import argparse
+import codecs
 import json
 import mimetypes
 import os
 import queue
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -39,6 +48,7 @@ sys.path.insert(0, HERE)
 import introspect  # noqa: E402
 import devices  # noqa: E402
 import guided  # noqa: E402
+import ai  # noqa: E402
 
 try:
     import wizard as wizard_mod  # noqa: E402
@@ -92,7 +102,7 @@ def _discover():
             continue
         try:
             with open(os.path.join(d, fn), encoding="utf-8") as f:
-                head = f.read(4000)
+                head = f.read()
         except OSError:
             continue
         if "add_output_args" not in head:
@@ -156,7 +166,8 @@ def _fmt_option(desc, value, argv):
             argv.append(str(value))
         return
     flag = desc["flags"][-1] if desc["flags"] else "--" + desc["dest"]
-    argv.extend([flag, str(value)])
+    # --flag=value, so a value starting with '-' (a level of -10,-20) isn't taken for an option
+    argv.extend(["%s=%s" % (flag, value)] if flag.startswith("--") else [flag, str(value)])
 
 
 def build_argv(cat, sub, args, conn):
@@ -167,10 +178,11 @@ def build_argv(cat, sub, args, conn):
     argv = [sys.executable, script]
     globals_ = spec.get("options", [])
     gdests = {o["dest"]: o for o in globals_}
-    # inject the saved connection into a 'port' global if the form didn't set it
-    if "port" in gdests and not args.get("port") and conn.get("port"):
-        args = dict(args)
-        args["port"] = conn["port"]
+    # inject the saved connection into the UPL port global if the form didn't set it
+    for d in ("port", "upl_port"):
+        if d in gdests and not args.get(d) and conn.get("port") and cat["group"] != "DUT control":
+            args = dict(args)
+            args[d] = conn["port"]
     for o in globals_:
         if o["dest"] in args:
             _fmt_option(o, args.get(o["dest"]), argv)
@@ -185,17 +197,22 @@ def build_argv(cat, sub, args, conn):
 
 # --------------------------------------------------------------------------- the runner
 class Runner:
-    """One active run at a time. Keeps the live stdout buffer and pushes lines to SSE queues."""
+    """One active run at a time. Keeps the live stdout buffer and pushes it to SSE queues as
+    ("line", text) and ("partial", text) -- a line with no newline yet, i.e. a script's prompt."""
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.proc = None
         self.lines = []
+        self.partial = ""
         self.status = "idle"      # idle | running | complete | failed | interrupted | error
+        self.stopping = False
         self.started = 0.0
+        self.ended = 0.0
         self.argv = []
         self.title = ""
         self.result_href = None   # results-relative path to report.html, once known
-        self.subs = []            # SSE line queues
+        self.subs = []            # SSE queues
+        self.stop_file = ""
 
     def busy(self):
         return self.status == "running"
@@ -206,66 +223,128 @@ class Runner:
                 return False
             self.proc = None
             self.lines = ["$ " + " ".join(_short(a) for a in argv)]
+            self.partial = ""
             self.status = "running"
+            self.stopping = False
             self.started = time.time()
             self.argv = argv
             self.title = title
             self.result_href = None
             self.subs = []
+            self.stop_file = os.path.join(tempfile.gettempdir(),
+                                          "upl_stop_%d_%d" % (os.getpid(), int(self.started * 1000)))
         threading.Thread(target=self._run, args=(argv,), daemon=True).start()
         return True
 
-    def _emit(self, line):
-        self.lines.append(line)
-        for q in list(self.subs):
-            try:
-                q.put_nowait(line)
-            except Exception:
-                pass
+    def _push(self, kind, text):
+        with self.lock:
+            if kind == "line":
+                self.lines.append(text)
+                self.partial = ""
+            else:
+                self.partial = text
+            for q in self.subs:
+                q.put((kind, text))
 
     def _run(self, argv):
+        # Unbuffered, so output arrives as it happens; UTF-8, since that's how it's decoded here.
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8",
+                   UPL_STOP_FILE=self.stop_file)
+        code = None
         try:
-            p = subprocess.Popen(argv, cwd=ROOT, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, text=True, bufsize=1,
-                                  encoding="utf-8", errors="replace")
+            p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, env=env)
+            self.proc = p
+            self._read(p.stdout)
+            code = p.wait()
         except Exception as e:
-            self.status = "error"
-            self._emit("failed to start: %s" % e)
-            self._finish()
-            return
-        self.proc = p
-        for line in p.stdout:
-            line = line.rstrip("\n")
-            if line.startswith("Report: "):
-                self.result_href = _href_from_report_line(line)
-            self._emit(line)
-        code = p.wait()
-        if self.status == "running":
-            self.status = "complete" if code == 0 else "failed"
-        if not self.result_href:
-            self.result_href = _newest_result(self.started)
-        self._finish()
-
-    def _finish(self):
-        for q in list(self.subs):
+            self._push("line", "failed to run: %s" % e)
+        for f in (self.stop_file, self.stop_file + ".armed"):
             try:
-                q.put_nowait(None)   # sentinel: done
-            except Exception:
+                os.remove(f)
+            except OSError:
                 pass
+        with self.lock:
+            if not self.result_href:
+                self.result_href = _newest_result(self.started)
+            self.status = ("interrupted" if self.stopping and code != 0 else "error" if code is None
+                           else "complete" if code == 0 else "failed")
+            self.ended = time.time()
+            for q in self.subs:
+                q.put(None)       # sentinel: done
 
-    def stop(self):
+    def _read(self, pipe):
+        """The unfinished last line lives in self.partial, so send() can close it off."""
+        dec = codecs.getincrementaldecoder("utf-8")("replace")
+        while True:
+            chunk = pipe.read1(8192)
+            with self.lock:
+                *whole, rest = (self.partial + dec.decode(chunk, final=not chunk)).split("\n")
+                for line in whole:
+                    line = line.rstrip("\r")
+                    if line.startswith("Report: "):
+                        self.result_href = _href_from_report_line(line) or self.result_href
+                    self._push("line", line)
+                if rest:
+                    self._push("partial" if chunk else "line", rest)
+            if not chunk:
+                return
+
+    def send(self, text):
+        """One line to the script's stdin (it asked for Enter, a volume reading, ...)."""
         p = self.proc
-        if p and p.poll() is None:
-            self.status = "interrupted"
-            try:
-                p.terminate()
-            except Exception:
-                pass
+        if not (self.busy() and p and p.stdin) or self.stopping:
+            return False
+        with self.lock:
+            self._push("line", self.partial + text)       # the question and its answer, on one line
+        try:
+            p.stdin.write((text.replace("\n", " ") + "\n").encode("utf-8"))
+            p.stdin.flush()
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def stop(self, force=False):
+        """Ask the script to stop at the next safe moment (graceful_stop.py). Scripts that never
+        talk to the UPL don't arm that, and are simply ended. force: kill whatever it is doing."""
+        with self.lock:
+            p = self.proc
+            if not (self.busy() and p and p.poll() is None):
+                return
+            again, self.stopping = self.stopping, True
+        if force or not os.path.exists(self.stop_file + ".armed"):
+            self._push("line", "# stopped (process ended)")
+            _kill_tree(p)
+            return
+        if again:
+            return
+        open(self.stop_file, "w").close()
+        self._push("line", "# stop requested: waiting for the current reading to finish")
+        # then end its input, in case it is sitting at a prompt
+        threading.Timer(1.0, lambda: _close_quietly(p.stdin)).start()
 
     def snapshot(self):
-        return {"status": self.status, "title": self.title, "started": self.started,
-                "lines": self.lines, "result_href": self.result_href,
-                "elapsed": round(time.time() - self.started, 1) if self.started else 0}
+        with self.lock:
+            end = time.time() if self.busy() else self.ended
+            return {"status": self.status, "stopping": self.stopping, "title": self.title,
+                    "started": self.started, "lines": list(self.lines), "partial": self.partial,
+                    "result_href": self.result_href,
+                    "elapsed": round(end - self.started, 1) if self.started else 0}
+
+
+def _close_quietly(f):
+    try:
+        f.close()
+    except (OSError, ValueError):
+        pass
+
+
+def _kill_tree(p):
+    """dac_oneshot runs dac_test as its own child; terminate() alone would leave that running."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+    else:
+        p.terminate()
 
 
 RUNNER = Runner()
@@ -333,6 +412,12 @@ def list_runs(limit=200):
 
 # --------------------------------------------------------------------------- HTTP
 PAGE = None  # set in main()
+LOCAL_ONLY = True  # set in main(): bound to loopback
+_PORTS = None  # the last port scan
+
+
+def _hostname(netloc):
+    return urlparse("//" + netloc).hostname or ""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -367,8 +452,24 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    def _allowed(self, post):
+        """Only this page may use the API. JSON content type: a browser won't send it cross-site
+        without asking first (and this server never agrees). Origin: must be this server. Host: on
+        a loopback-only server must be a loopback name, against DNS rebinding."""
+        host = self.headers.get("Host", "")
+        if LOCAL_ONLY and _hostname(host) not in ("localhost", "127.0.0.1", "::1"):
+            return False
+        if not post:
+            return True
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != host:
+            return False
+        return self.headers.get("Content-Type", "").split(";")[0].strip() == "application/json"
+
     # -- GET
     def do_GET(self):
+        if not self._allowed(False):
+            self._send(403, {"error": "refused"}); return
         u = urlparse(self.path)
         path, qs = u.path, parse_qs(u.query)
         if path == "/":
@@ -386,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/conn":
             self._send(200, load_state()); return
         if path == "/api/ports":
-            self._send(200, devices.ports()); return
+            self._ports(); return
         if path == "/api/audio":
             self._send(200, devices.audio()); return
         if path == "/api/audio-in":
@@ -405,6 +506,8 @@ class Handler(BaseHTTPRequestHandler):
     # -- POST
     def do_POST(self):
         path = urlparse(self.path).path
+        if not self._allowed(True):
+            self._send(403, {"error": "refused: not from this page"}); return
         if path == "/api/conn":
             self._send(200, save_state(self._body())); return
         if path == "/api/probe":
@@ -412,7 +515,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/run":
             self._start(self._body()); return
         if path == "/api/run/stop":
-            RUNNER.stop(); self._send(200, {"status": RUNNER.status}); return
+            RUNNER.stop(bool(self._body().get("force")))
+            self._send(200, {"status": RUNNER.status, "stopping": RUNNER.stopping}); return
+        if path == "/api/run/input":
+            ok = RUNNER.send(str(self._body().get("text", "")))
+            self._send(200 if ok else 409, {"ok": ok}); return
+        if path.startswith("/api/ai/"):
+            self._ai(path, self._body()); return
         if path.startswith("/api/guided/"):
             if guided.handle_post(self, path, self._body()):
                 return
@@ -434,11 +543,36 @@ class Handler(BaseHTTPRequestHandler):
         args = dict(body.get("args") or {})
         if body.get("label"):
             save_state({"label": body["label"]})
+            if any(o["dest"] == "label" for o in cat["spec"].get("options", [])):
+                args["label"] = body["label"]
         argv = build_argv(cat, body.get("sub"), args, conn)
-        RUNNER.start(argv, cat["title"] + (" / " + body["sub"] if body.get("sub") else ""))
+        if not RUNNER.start(argv, cat["title"] + (" / " + body["sub"] if body.get("sub") else "")):
+            self._send(409, {"error": "a run is already in progress"}); return
         self._send(200, {"ok": True})
 
+    def _ports(self):
+        """Don't scan the bus under a running test: answer with the last scan."""
+        global _PORTS
+        if not RUNNER.busy():
+            _PORTS = devices.ports()
+        self._send(200, _PORTS or {})
+
+    def _ai(self, path, body):
+        if path == "/api/ai/plan_prompt":
+            self._send(200, {"prompt": ai.plan_prompt(str(body.get("want", "")), catalogue(),
+                                                      devices.audio(), devices.audio_in())})
+        elif path == "/api/ai/plan_check":
+            self._send(200, ai.check_plan(str(body.get("text", "")), catalogue(),
+                                          devices.audio(), devices.audio_in()))
+        elif path == "/api/ai/explain_prompt":
+            self._send(200, ai.explain_prompt(str(body.get("href", "")),
+                                              str(body.get("question", ""))))
+        else:
+            self._send(404, {"error": "not found"})
+
     def _probe(self, body):
+        if RUNNER.busy():
+            self._send(200, {"ok": False, "reply": "a test is running"}); return
         conn = save_state({"port": body.get("port")}) if body.get("port") else load_state()
         port = conn.get("port")
         if not port:
@@ -456,10 +590,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _stream(self):
         q = queue.Queue()
-        snap = RUNNER.snapshot()
         with RUNNER.lock:
             for ln in RUNNER.lines:
-                q.put(ln)
+                q.put(("line", ln))
+            if RUNNER.partial:
+                q.put(("partial", RUNNER.partial))
             if RUNNER.status == "running":
                 RUNNER.subs.append(q)
             else:
@@ -479,7 +614,8 @@ class Handler(BaseHTTPRequestHandler):
                     done = {"status": RUNNER.status, "result_href": RUNNER.result_href}
                     self.wfile.write(("event: done\ndata: %s\n\n" % json.dumps(done)).encode()); self.wfile.flush()
                     break
-                self.wfile.write(("data: %s\n\n" % json.dumps(item)).encode()); self.wfile.flush()
+                ev = "" if item[0] == "line" else "event: partial\n"
+                self.wfile.write(("%sdata: %s\n\n" % (ev, json.dumps(item[1]))).encode()); self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             pass
         finally:
@@ -500,7 +636,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global PAGE
+    global PAGE, LOCAL_ONLY
     import page
     p = argparse.ArgumentParser(description="R&S UPL web UI")
     p.add_argument("--port", type=int, default=8787)
@@ -508,6 +644,9 @@ def main():
     p.add_argument("--open", action="store_true", help="open the page in a browser")
     a = p.parse_args()
     PAGE = page.Page()
+    LOCAL_ONLY = a.host in ("127.0.0.1", "localhost", "::1")
+    if wizard_mod:
+        wizard_mod.PROTECTED = {os.path.basename(p)[:-3].lower() for p, _t, _g in CATALOG}
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     url = "http://%s:%d/" % ("localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host, a.port)
     print("UPL web UI on", url, "  (Ctrl-C to stop)")

@@ -109,7 +109,7 @@
       + '<button class="hbtn" id="gtweak">Tweak in full form</button>'
       + '<button class="hbtn" id="gback">← Back</button><span class="mut" id="gmsg"></span></div>';
     $('gback').onclick = back;
-    $('gtweak').onclick = () => { close(); if (window.openInForm) openInForm(p.test, p.sub, p.args); };
+    $('gtweak').onclick = () => { const label = $('glabel').value.trim(); close(); if (window.openInForm) openInForm(p.test, p.sub, p.args, label); };
     $('grun').onclick = async () => {
       $('grun').disabled = true;
       const err = await window.startRun({ test: p.test, sub: p.sub, args: p.args,

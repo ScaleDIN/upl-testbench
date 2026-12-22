@@ -52,6 +52,23 @@
 #runstatus.failed,#runstatus.error{color:var(--bad);border-color:var(--bad)}
 #runstatus.interrupted{color:var(--warn);border-color:var(--warn)}
 
+#runout .partial{color:var(--acc)}
+#askrow{margin-top:8px}
+
+/* AI prompts */
+#d-ai{margin-bottom:14px}
+#d-ai textarea,.modal textarea{width:100%;max-width:none;resize:vertical;background:var(--bg);color:var(--fg);
+  border:1px solid var(--line);border-radius:7px;padding:7px 9px;box-sizing:border-box}
+#d-ai textarea{font:inherit}
+#d-ai .ailbl{display:block;margin:8px 0 4px}
+#d-ai .bar{margin:6px 0}
+#d-ai .msg.ok{color:var(--ok)}#d-ai .msg.warn,.aiwarn{color:var(--warn)}#d-ai .msg.bad,.aibad{color:var(--bad)}
+.aistep{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+.runs .run{border-bottom:1px solid var(--line)}
+.runs .run:last-child{border-bottom:0}
+.runs .run a{border-bottom:0}
+.runs .run button{font-size:11px;padding:2px 7px;margin:0 0 6px 2px}
+
 /* wizard modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;padding:20px;overflow:auto}
 .modal .sheet{background:var(--card);border-radius:12px;max-width:1040px;width:100%;margin:auto;padding:18px 22px}

@@ -41,6 +41,7 @@ import math
 import sys
 import time
 
+from graceful_stop import guarded, install as _install_stop
 from report import Run, add_output_args, is_na
 
 try:
@@ -49,7 +50,11 @@ except ImportError:
     sys.exit("pyserial is required.  Install with:  python -m pip install pyserial")
 
 
+_install_stop()          # only acts when the web UI started this script (UPL_STOP_FILE)
+
+
 class UPL:
+    @guarded
     def __init__(self, port, baud=115200, timeout=10.0, xonxoff=False):
         # 8 data bits, no parity, 1 stop, hardware RTS/CTS handshake -- per RS232_BT.BAS.
         # xonxoff: for a 3-wire null modem (no RTS/CTS), with the UPL's OPTIONS panel
@@ -68,6 +73,7 @@ class UPL:
         time.sleep(0.1)
         self.ser.reset_input_buffer()
 
+    @guarded
     def write(self, cmd):
         """Send one command, LF-terminated (the UPL's Comout)."""
         self.ser.write(cmd.encode("latin1") + b"\n")
@@ -85,10 +91,12 @@ class UPL:
             buf += b
         return buf.decode("latin1").strip()
 
+    @guarded
     def query(self, cmd):
         self.write(cmd)
         return self._read_until_lf()
 
+    @guarded
     def read_block(self, cmd):
         """Query returning 488.2 definite-length block  #<n><len><bytes>  (MMEM:DATA?)."""
         if self.xonxoff:
@@ -113,6 +121,7 @@ class UPL:
         """Raise/lower the reply timeout (a native sweep can block for minutes)."""
         self.ser.timeout = seconds
 
+    @guarded
     def drain(self, settle=0.3):
         """Discard any late reply. After a query times out, the UPL may still answer
         it; without this, that stale reply would be read as the answer to the
@@ -120,6 +129,7 @@ class UPL:
         time.sleep(settle)
         self.ser.reset_input_buffer()
 
+    @guarded
     def close(self):
         self.ser.close()
 
@@ -133,6 +143,7 @@ class UPLGPIB:
     With SCPI on GPIB, the UPL's COM2 is free for SNDFILE.BAS -- the setup
     App Note 1GA42 assumes -- so no port contention and no Remote toggling."""
 
+    @guarded
     def __init__(self, resource, timeout=10.0):
         import pyvisa
         self.inst = pyvisa.ResourceManager().open_resource(resource)
@@ -165,9 +176,11 @@ class UPLGPIB:
             raise ValueError(f"no *IDN? reply from {resource} after stale replies")
         self.inst.timeout = int(timeout * 1000)
 
+    @guarded
     def write(self, cmd):
         self.inst.write(cmd)
 
+    @guarded
     def query(self, cmd):
         import pyvisa
         try:
@@ -177,6 +190,7 @@ class UPLGPIB:
                 raise TimeoutError(f"no reply from UPL over GPIB to {cmd!r}") from e
             raise
 
+    @guarded
     def read_block(self, cmd):
         """488.2 definite-length block. EOI ends the message on GPIB, so no LF
         framing problem here (unlike RS-232)."""
@@ -197,6 +211,7 @@ class UPLGPIB:
     def set_timeout(self, seconds):
         self.inst.timeout = int(seconds * 1000)
 
+    @guarded
     def drain(self, settle=0.3):
         """Swallow a late reply to a timed-out query (no Device Clear -- see
         __init__)."""
@@ -210,6 +225,7 @@ class UPLGPIB:
         finally:
             self.inst.timeout = old
 
+    @guarded
     def close(self):
         self.inst.close()
 
@@ -321,6 +337,7 @@ class DryRunUPL:
         return ""
 
     # --- same surface as UPL ----------------------------------------------
+    @guarded
     def write(self, cmd):
         self.sent.append(cmd)
         c = cmd.strip().upper()
@@ -338,9 +355,11 @@ class DryRunUPL:
         if self.echo:
             print(f"  ->  {cmd}")
 
+    @guarded
     def drain(self, settle=0.0):
         pass
 
+    @guarded
     def query(self, cmd):
         self.sent.append(cmd)
         reply = self._reply(cmd)
@@ -349,6 +368,7 @@ class DryRunUPL:
             print(f"  <-  {reply}")
         return reply
 
+    @guarded
     def read_block(self, cmd):
         self.sent.append(cmd)
         if self.echo:
@@ -359,6 +379,7 @@ class DryRunUPL:
         if self.echo:
             print(f"  ..  reply timeout -> {seconds:g}s")
 
+    @guarded
     def close(self):
         pass
 
