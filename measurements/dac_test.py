@@ -111,6 +111,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from upl_capture import connect, DryRunUPL, read_fft, preserve_state, parse_values, go_local  # noqa: E402
 from report import Run, add_output_args, is_na, SERIES  # noqa: E402
+import preflight  # noqa: E402
 
 SENTINEL = 9e36
 
@@ -1030,6 +1031,22 @@ def peak_near(freqs, lin_y, f, tol):
     return best
 
 
+def find_tone(freqs, y, f0, tol):
+    """The tone's real frequency: the strongest bin within tol of f0, refined between bins (parabola
+    through the dB values). f0 itself if nothing there stands out. In two live runs the UPL played
+    1000 Hz with 997 set (cause unknown); 3 Hz off is 27 Hz at H9, which missed the harmonic."""
+    near = [i for i, f in enumerate(freqs) if abs(f - f0) <= tol and 0 < i < len(freqs) - 1]
+    if not near:
+        return f0
+    i = max(near, key=lambda k: y[k])
+    if y[i] <= 10 * sorted(y)[len(y) // 2] or min(y[i - 1:i + 2]) <= 0:
+        return f0
+    a, b, c = (math.log(v) for v in y[i - 1:i + 2])
+    bend = a - 2 * b + c
+    shift = 0.5 * (a - c) / bend if bend < 0 else 0.0
+    return freqs[i] + max(-0.5, min(0.5, shift)) * (freqs[1] - freqs[0])
+
+
 def analyze_spectrum(freqs, y, f0, fs, log, tag):
     if len(freqs) < 2:
         log("   (spectrum empty)")
@@ -1037,6 +1054,10 @@ def analyze_spectrum(freqs, y, f0, fs, log, tag):
     res = freqs[1] - freqs[0]
     tol = max(3 * res, 1e-3 * f0)
     fund = peak_near(freqs, y, f0, max(tol, 0.01 * f0))
+    real = find_tone(freqs, y, f0, max(tol, 0.01 * f0))
+    if abs(real - f0) > max(1.0, 0.1 * res):
+        log(f"   {tag}: NOTE the tone is at {real:.1f} Hz, not the {f0:g} Hz that was set")
+        f0 = real
     fmax = freqs[-1]
     out = {"fund_V": fund}
     log(f"   {tag}: fundamental {fmt(fund, '%.4g')} V at {f0:.0f} Hz, "
@@ -1097,7 +1118,13 @@ def t_check(rig, a, fs, ctx):
     rig.spec("fullscale")
     rig.spec("dc")
     ctx.setdefault("fullscale", {})[fs] = (fs1, fs2)
-    return [(fs, ok, fm, fs1, fs2, bal, d1, d2)]
+    row = (fs, ok, fm, fs1, fs2, bal, d1, d2)
+    if "preflight" in ctx:                           # a clipping or broken signal, before the long test
+        (n1, u1), (n2, u2) = rig.measure("THDN")
+        n = (ratio_db(n1, u1), ratio_db(n2, u2))
+        log(f"   THD+N at -1 dBFS: L {fmt(n[0], '%.1f')} dB  R {fmt(n[1], '%.1f')} dB")
+        ctx["preflight"].append((row, n))
+    return [row]
 
 
 A100_SEL_MIN = 60.0     # Hz, lowest selective-RMS frequency on the 100 kHz analyzer
@@ -2172,7 +2199,19 @@ def run(rig, a, rep, log):
     if name == "volsweep" and rig.dut is None:
         log("\n=== volsweep: needs --dut (a DUT whose volume this script can set); skipped ===")
         return
-    run_one(rig, a, rep, log, name, a.fs[:1] if name == "setlevel" else a.fs, {})
+    ctx = {}
+    if name in preflight.WHEN and not run_check(rig, a, rep, log, ctx):
+        return
+    run_one(rig, a, rep, log, name, a.fs[:1] if name == "setlevel" else a.fs, ctx)
+
+
+def run_check(rig, a, rep, log, ctx):
+    """`check` at every rate, then preflight.py's verdict. False = don't start the long test."""
+    ctx["preflight"] = []
+    run_one(rig, a, rep, log, "check", a.fs, ctx)
+    seen = ctx.pop("preflight")
+    return preflight.decide(rep, log, preflight.dac(
+        [r for r, _ in seen], {r[0]: n for r, n in seen}, a.source, a.volume is not None), a)
 
 
 def add_impulse_args(s):
@@ -2216,6 +2255,7 @@ def main():
     p.add_argument("--relock", type=float, default=2.0, help="seconds to let the DAC relock")
     add_output_args(p, default_label="dac")
     p.add_argument("--no-reset", action="store_true", help="skip the initial *RST")
+    preflight.add_arg(p)
     p.add_argument("--stay-remote", action="store_true",
                    help="leave the UPL in REMOTE at the end (default: SYST:COMM:GTL, panels back)")
     p.add_argument("--stepped", action="store_true",
@@ -2332,6 +2372,8 @@ def main():
     label = ("dryrun_" if a.dry_run else "") + a.label
     with Run("dac", label=label, outdir=a.outdir, title=f"DAC test: {a.test}") as rep:
         _main(u, a, rep)
+    if rep.status == "stopped":
+        sys.exit(preflight.EXIT)
 
 
 def _main(u, a, rep):
@@ -2398,7 +2440,11 @@ def run_all(rig, a, rep, log):
     """`all` with per-test levels: fr at -10 dBFS, fft at -1, imd at -3."""
     ctx = {}
     per_test_level = {"fr": -10.0, "fft": -1.0, "images": -1.0, "imd": -3.0}
+    if not run_check(rig, a, rep, log, ctx):
+        return
     for name, which in ALL_PLAN:
+        if name == "check":
+            continue                                 # just done
         if name in rig.src.unsupported:
             log(f"\n=== {name}: {rig.src.unsupported[name]}; skipped ===")
             continue

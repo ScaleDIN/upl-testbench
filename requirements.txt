@@ -1,0 +1,7 @@
+pyserial
+numpy
+scipy
+sounddevice
+soundfile
+matplotlib
+pyvisa          # only used for GPIB

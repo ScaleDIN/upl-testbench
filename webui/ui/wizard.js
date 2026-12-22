@@ -38,6 +38,7 @@
     setTab(TAB);
   }
   function setTab(t) {
+    if (TAB === 'blocks') readSteps();
     TAB = t;
     $('tab-blocks').className = t === 'blocks' ? 'on' : '';
     $('tab-ai').className = t === 'ai' ? 'on' : '';
@@ -83,6 +84,7 @@
   }
   function addStep(type) {
     const b = BLOCKS.find((x) => x.type === type); if (!b) return;
+    readSteps();   // keep what's typed in the other blocks: renderSteps redraws them all
     const params = {};
     (b.params || []).forEach((p) => { params[p.name] = p.default; });
     STEPS.push({ type, params }); renderSteps();
@@ -96,7 +98,7 @@
       el.className = 'step'; el.draggable = true;
       el.ondragstart = () => { dragFrom = i; };
       el.ondragover = (e) => e.preventDefault();
-      el.ondrop = (e) => { e.preventDefault(); if (dragFrom > -1 && dragFrom !== i) { const m = STEPS.splice(dragFrom, 1)[0]; STEPS.splice(i, 0, m); dragFrom = -1; renderSteps(); } };
+      el.ondrop = (e) => { e.preventDefault(); if (dragFrom > -1 && dragFrom !== i) { readSteps(); const m = STEPS.splice(dragFrom, 1)[0]; STEPS.splice(i, 0, m); dragFrom = -1; renderSteps(); } };
       let h = '<div class="sh"><span style="cursor:grab">⣿</span><b>' + K.esc(b.label) + '</b>'
         + '<button class="hbtn" data-up="' + i + '">↑</button><button class="hbtn" data-dn="' + i + '">↓</button>'
         + '<button class="hbtn" data-rm="' + i + '">✕</button></div>';
@@ -112,8 +114,8 @@
       }
       el.innerHTML = h; box.appendChild(el);
     });
-    box.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { const i = +b.dataset.up; if (i > 0) { [STEPS[i - 1], STEPS[i]] = [STEPS[i], STEPS[i - 1]]; readSteps(); renderSteps(); } });
-    box.querySelectorAll('[data-dn]').forEach((b) => b.onclick = () => { const i = +b.dataset.dn; if (i < STEPS.length - 1) { [STEPS[i + 1], STEPS[i]] = [STEPS[i], STEPS[i + 1]]; readSteps(); renderSteps(); } });
+    box.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { const i = +b.dataset.up; if (i > 0) { readSteps(); [STEPS[i - 1], STEPS[i]] = [STEPS[i], STEPS[i - 1]]; renderSteps(); } });
+    box.querySelectorAll('[data-dn]').forEach((b) => b.onclick = () => { const i = +b.dataset.dn; if (i < STEPS.length - 1) { readSteps(); [STEPS[i + 1], STEPS[i]] = [STEPS[i], STEPS[i + 1]]; renderSteps(); } });
     box.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { readSteps(); STEPS.splice(+b.dataset.rm, 1); renderSteps(); });
   }
   function readSteps() {
@@ -172,7 +174,8 @@
   }
 
   async function doSave(name, source, msgId) {
-    const r = await (await jpost('/api/wizard/save', { name, source })).json();
+    let r = await (await jpost('/api/wizard/save', { name, source })).json();
+    if (r.exists && confirm(r.error + ' Replace it?')) r = await (await jpost('/api/wizard/save', { name, source, overwrite: true })).json();
     const msg = $(msgId || 'wzmsg');
     if (!r.ok) { if (msg) msg.textContent = r.error || 'save failed'; return; }
     close();

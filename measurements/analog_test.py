@@ -108,6 +108,7 @@ import dac_test as dac  # noqa: E402  (the rig, the parsing and the report helpe
 from dac_test import db, fmt, parse, ratio_db, geomspace, Log, _f, _dbv, _groups, _lr, L_COL, R_COL  # noqa: E402
 from upl_capture import connect, DryRunUPL, preserve_state, go_local  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
+import preflight  # noqa: E402
 
 MUTE_V = 1e-20          # R&S selftest's "mute": generator on, terminating the input, no signal
 F_REF = 1000.0
@@ -476,6 +477,11 @@ def t_check(rig, a, ctx):
     log(f"   gain: L {fmt(g1, '%+.2f')} dB  R {fmt(g2, '%+.2f')} dB   L-R {fmt(bal, '%+.3f')} dB")
     rig.spec("gain")
     ctx["out"] = (v1, v2)
+    thdn = ()
+    if "preflight" in ctx:                           # clipping or no real signal, before the long test
+        (n1, u1), (n2, u2) = rig.measure("THDN")
+        thdn = (ratio_db(n1, u1), ratio_db(n2, u2))
+        log(f"   THD+N: L {fmt(thdn[0], '%.1f')} dB  R {fmt(thdn[1], '%.1f')} dB")
     # DC at the output, input idle (what a power amp downstream would see)
     rig.src.silence()
     rig.settle(0.5)
@@ -506,7 +512,10 @@ def t_check(rig, a, ctx):
     log(f"   polarity: L {pol(r1) or 'no result'}  R {pol(r2) or 'no result'}   (raw {r1!r}, {r2!r})")
     rig.src.sine()
     rig.func("RMS")
-    return [(a.vin, ok, fm, v1, v2, g1, g2, bal, d1, d2, pol(r1) or r1, pol(r2) or r2)]
+    row = (a.vin, ok, fm, v1, v2, g1, g2, bal, d1, d2, pol(r1) or r1, pol(r2) or r2)
+    if "preflight" in ctx:
+        ctx["preflight"].append((row, thdn))
+    return [row]
 
 
 A100_SEL_MIN = dac.A100_SEL_MIN
@@ -1397,6 +1406,7 @@ def main():
                    help="noise: S/N reference output, V (default: the output at --vin)")
     add_output_args(p, default_label="analog")
     p.add_argument("--no-reset", action="store_true", help="skip the initial *RST")
+    preflight.add_arg(p)
     p.add_argument("--stay-remote", action="store_true", help="leave the UPL in REMOTE at the end")
     p.add_argument("--stepped", action="store_true",
                    help="fr/thdn: step the frequency from the PC instead of the UPL's own sweep")
@@ -1488,6 +1498,8 @@ def main():
     label = ("dryrun_" if a.dry_run else "") + a.label
     with Run("analog", label=label, outdir=a.outdir, title=f"Analog test: {a.test}") as rep:
         _main(u, a, rep)
+    if rep.status == "stopped":
+        sys.exit(preflight.EXIT)
 
 
 def _main(u, a, rep):
@@ -1542,6 +1554,12 @@ def _main(u, a, rep):
             plan = [a.test]
             if a.test == "all":
                 plan = ALL_PLAN + (DUT_PLAN if rig.dut and not a.dut_asis else [])
+            if a.test in preflight.WHEN:
+                ctx["preflight"] = []
+                run_one(rig, a, rep, "check", ctx)
+                row, thdn = ctx.pop("preflight")[0]
+                go = preflight.decide(rep, log, preflight.analog(row, thdn, a.vin, a.mono), a)
+                plan = [n for n in plan if n != "check"] if go else []
             for name in plan:
                 run_one(rig, a, rep, name, ctx)
             rig.cleanup()

@@ -10,7 +10,7 @@ this file covers what the DCX's remote control adds.
 | | |
 |---|---|
 | Link | the DCX's RS‑232 "link" port, **38400 8N1** |
-| Protocol | MIDI-SysEx-style, unofficial, reverse-engineered: full description in `dcx2496_protocol.md` |
+| Protocol | MIDI-SysEx-style, unofficial, reverse-engineered: full description in [UltradrivePi's protocol.md](https://github.com/geftactics/UltradrivePi/blob/30c4745a548569538f67613683695cec0d298ee0/protocol.md) |
 | Verified live | gain, mute, polarity, phase, crossover (HP/LP type and frequency), EQ bands 1–9 |
 
 The protocol is write-only: there is no readback, so the scripts can't restore what they change.

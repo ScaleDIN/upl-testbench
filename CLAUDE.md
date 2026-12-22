@@ -21,6 +21,50 @@ catalogued in this pass: a substantial **NAD M51 DAC** control module + test sui
 (`nad_m51.py` + `measurements/m51_*.py`) that was built earlier in the project but not previously
 described in this log in detail — see `README.md` for what each one does and how to run it.
 
+## Web UI: fixes and AI prompts (2026‑12‑22) — dry runs only, not yet run live
+
+- **Stop no longer kills the script** (a kill mid-block over GPIB hung UPL_UI, 2026‑09‑24).
+  `graceful_stop.py`: the server creates a stop file; `upl_capture`'s I/O methods are `@guarded`, so the
+  request waits for the current one, then mutes the generator (only if the script sent a `SOUR` command:
+  `SOUR:FUNC SIN`, `SOUR:VOLT 1e-20 V`, `SOUR:VOLT 0 FS`; the UPL should reject whichever doesn't fit) and
+  raises KeyboardInterrupt. Inactive for scripts run by hand. **Check the mute on the real UPL.**
+- Also fixed: output wasn't live (child stdout was buffered), the run label never reached the script,
+  prompts couldn't be answered, other websites could POST to the server, "+ New test" could overwrite
+  built-in scripts. **The analog form's `lowd` box was pre-ticked, so every run from that form passed the
+  flag that turns the B1 generator off** (guided runs weren't affected).
+- New: `webui/ai.py`, copy-and-paste prompts for a test plan (JSON, checked against argparse) and for
+  explaining a run. Its pitfalls and limits text is written by hand from this file; keep it in step.
+
+**Same day: device tiles, saved setups, "Run again"** (`webui/setups.py`; tiles in `guided.py`). Setups store the
+audio device by *name* and look up its number at each run (the Apple dongle was 11 in September; a stale
+number would send full-scale tones to another output). The server adds `device_name` to `run.json` for the
+same reason. Current state and what's untested: `webui/HANDOFF.md`, kept up to date after each part.
+
+**Same day: pre-flight check and result headlines.** `preflight.py`: before `all`/`thdn`, `dac_test`,
+`analog_test` and `adc_test` run `check` at every rate plus one THD+N reading at the check level, and stop
+(exit code 3, status "stopped", generator muted) on no signal/lock, < 0.3 V at 0 dBFS, a channel 20 dB
+down, THD+N > −40 dB, DC > 0.1 V, analog gain < −30 dB; `--no-preflight` overrides. Replayed on the old
+runs' `check.csv` it stops every known-bad one (dongle smear, 81–99 mV laptop, unlocked Elektor with 2.7 V
+DC) and passes the good ones. `thdn` alone now also gets S/N, since `check` gives it the full-scale level.
+`headline.py` builds the one-line result from a run's CSVs, so old runs have one too. **New on the wire:
+only the extra THD+N reading in `check`; not yet run live.**
+
+**Same day: run comparison** (`compare.py`, "Compare" in the web UI's run history), from the CSVs, so old runs
+work. Response is taken from the *selective* readings (`headline.response_rows`): broadband at 44.1k counts
+noise and images as level (Elektor L +0.63 dB at 20 kHz broadband, −1.12 selective). A100 selective points
+below 60 Hz are skipped (`-111` there, old runs logged noise). This corrected some old headlines too.
+**Filter and multitone lines** too: filter levels bottom out at about −60…−72 dB, the measurement's noise, so they
+aren't leakage figures. Quick start page: `docs/index.html`, published at https://scaledin.github.io/upl-testbench/.
+**One-line results also cover impulse, FFT, images, J-test and jitter**: levels are taken from the CSV relative
+to the tone actually found, and a harmonic/hum/image counts only if ≥ 10 dB above the noise next to it (the
+Apple dongle's printed "H2 −35, hum −34 dBc" were raised noise). Found doing this: the `fft` tone was at
+**1000.0 Hz, not 997**, at all four rates of `mystery_all` and at 44.1k of `optical_20260924-223501` (no
+rejected command logged, cause unknown), so the printed H7–H9 there are up to 15 dB too low. Fixed: `dac_test.find_tone()`
+(also used by `analog_test.py fft`) takes the tone from the spectrum and prints a NOTE when it is off; replaying the
+old spectra changes only those five. And `mystery_all`
+at 48k has a line pair ±302 Hz from a 12 kHz tone at −94 dBc, with and without the J-test/injected jitter.
+Seen in `mystery_all_20260925-220137`: at 44.1k only, a real −5.6 dB dip at 4.3 kHz (both filters, both passes).
+
 ## Results folders and reports (2026‑09‑24)
 
 Every measurement script now writes **one folder per run**, `results/<test>/<label>_<YYYYMMDD-HHMMSS>/`,
@@ -1278,7 +1322,7 @@ into it, and that has changed across this session:
 
 The DCX2496 (user's DUT) has its own RS232 "link" port, separate from the UPL. Behringer never
 published this protocol, but it's been reverse-engineered by the DIY community. Full source doc
-saved permanently: **`dcx2496_protocol.md`** (fetched from
+linked, not copied, since 2026‑12‑22 (it has no licence): [UltradrivePi's protocol.md](https://github.com/geftactics/UltradrivePi/blob/30c4745a548569538f67613683695cec0d298ee0/protocol.md) (from
 `github.com/geftactics/UltradrivePi/blob/master/protocol.md`). Control module built and
 **verified**: **`dcx2496.py`** — all 3 of the doc's worked examples reproduce byte-for-byte
 (`set_gain('inA', 6.0)` → `F0 00 20 32 00 0E 20 01 01 02 01 52 F7`, etc. — confirmed via a fake-
@@ -1295,7 +1339,7 @@ serial unit test, no hardware needed to validate the encoding logic itself).
 - **Channels:** `00`=setup, `01-03`=in A/B/C, `04`=in SUM, `05-0A`=out 1-6.
 - **Protocol is write-only as documented** — no confirmed readback command; track state yourself.
 - Full parameter table (gain/mute/delay/EQ×9 bands+dynEQ/crossover HP+LP/limiter/polarity/phase/
-  setup-channel routing) is in `dcx2496_protocol.md` verbatim; `dcx2496.py` implements a friendly
+  setup-channel routing) is in that document; `dcx2496.py` implements a friendly
   Python API (`set_gain`, `set_mute`, `set_delay`, `set_polarity`, `set_phase`, `set_crossover`,
   `set_limiter`, `set_eq_band`, `set_eq_switch`) plus a CLI (`enable`, `gain`, `mute`, `xover`, `raw`).
 - **One uncertain detail, flagged in the code:** the source doc's EQ-band parameter numbers

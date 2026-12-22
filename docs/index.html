@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPL testbench quick start</title>
+<meta name="description" content="Measure DACs, preamps and other audio gear with a Rohde &amp; Schwarz UPL audio analyzer, from a web page on your PC. Setup and first test, step by step.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11151b);--ink:light-dark(#15191f,#e6eaf0);--mut:light-dark(#535c69,#a2acba);--line:light-dark(#d8dde4,#2c343f);--soft:light-dark(#f3f5f8,#1a2029);--acc:light-dark(#1a5fd6,#7fb0ff);--warn:light-dark(#fff1dc,#36280f);--warnline:light-dark(#d98a1c,#c98a2c)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header,main,footer{max-width:900px;margin:0 auto;padding:0 20px}
+header{padding-top:clamp(28px,6vw,64px)}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.08;margin:0 0 14px;letter-spacing:-.015em}
+h2{font-size:26px;line-height:1.2;margin:52px 0 10px}
+h3{font-size:18px;margin:26px 0 4px}
+p,li{max-width:70ch}
+.lead{font-size:19px;color:var(--mut);margin:0 0 22px}
+a{color:var(--acc)}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 26px}
+nav a{padding:6px 0}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+figure{margin:0}figcaption{color:var(--mut);font-size:15px;margin-top:8px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:15px;line-height:1.5;margin:12px 0}
+code{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.92em}
+p code,li code,td code{background:var(--soft);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.warn{background:var(--warn);border:1px solid var(--warnline);border-radius:8px;padding:12px 16px;margin:20px 0}
+.warn p{margin:0}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px;list-style:none;padding:0;margin:14px 0}
+.chain li{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 14px}
+.chain li+li{position:relative;margin-left:22px}
+.chain li+li::before{content:"\2192";position:absolute;left:-24px;color:var(--mut)}
+footer{color:var(--mut);font-size:15px;margin-top:60px;padding-bottom:50px}
+</style>
+</head>
+<body>
+<header>
+<h1>Measure audio gear with your R&amp;S&nbsp;UPL</h1>
+<p class="lead">Free tools that run a Rohde &amp; Schwarz UPL audio analyzer from a web page on your PC. Pick what you're testing, press Run, and read a report with graphs.</p>
+<nav aria-label="On this page">
+<a href="#need">What you need</a><a href="#install">Install</a><a href="#connect">Connect the UPL</a><a href="#first">First test</a><a href="#other">Other devices</a><a href="#trouble">If something's wrong</a>
+</nav>
+<figure>
+<img src="webui.jpg" width="1040" height="512" alt="The start page: a connection bar with a Probe button, a list of tests, and tiles for USB DAC, S/PDIF DAC, preamp, phono stage, ADC, Behringer DCX2496 and the UPL itself.">
+<figcaption>The start page. Each tile opens a few questions, then sets up the right test.</figcaption>
+</figure>
+</header>
+
+<main>
+<h2 id="need">What you need</h2>
+<ul>
+<li>A UPL with option <b>UPL-B4</b> (remote control). Without it, the UPL can't be controlled from a PC.</li>
+<li>A PC with <b>Python 3</b>. It has to be Windows if the PC plays the test tones, as it does for a USB DAC.</li>
+<li>A connection to the UPL, one of:
+  <ul>
+  <li><b>Serial:</b> a USB-serial adapter and a <b>full null-modem cable</b> to the UPL's rear COM2. The cable must have the handshake lines crossed (pins 7 and 8), not just three wires.</li>
+  <li><b>GPIB:</b> a USB-GPIB adapter and its driver. Tested with the Agilent/Keysight 82357B and Keysight IO Libraries. About ten times faster than serial.</li>
+  </ul></li>
+<li>Cables from your device to the UPL's analyzer inputs. RCA outputs need RCA-to-XLR adapters.</li>
+</ul>
+
+<h2 id="install">Install</h2>
+<ol>
+<li>Install Python from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick <b>Add python.exe to PATH</b> in the installer.</li>
+<li><a href="https://github.com/ScaleDIN/upl-testbench/archive/refs/heads/master.zip">Download the tools</a> and unzip them, or use <code>git clone https://github.com/ScaleDIN/upl-testbench.git</code>.</li>
+<li>Open a terminal in that folder and install the Python packages:
+<pre><code>python -m pip install -r requirements.txt</code></pre></li>
+<li>Start the page. It opens in your browser at <code>http://localhost:8787</code>:
+<pre><code>python -m webui --open</code></pre></li>
+</ol>
+
+<h2 id="connect">Connect the UPL</h2>
+<p>On the UPL, open the <b>OPTIONS</b> panel and set:</p>
+<div class="tw"><table>
+<thead><tr><th>Connection</th><th>Remote via</th><th>Other settings</th></tr></thead>
+<tbody>
+<tr><td>Serial</td><td>COM2</td><td>115200 baud, 8 data bits, no parity, 1 stop bit, RTS/CTS handshake</td></tr>
+<tr><td>GPIB</td><td>IEC</td><td>address 20</td></tr>
+</tbody></table></div>
+<p>Then, at the top of the page, choose the same connection and press <b>Probe</b>. The UPL should answer with its name and firmware version. If it does, you're ready.</p>
+
+<h2 id="first">Your first test: a USB DAC</h2>
+<ul class="chain" aria-label="Signal path"><li>PC</li><li>USB DAC</li><li>UPL analyzer inputs 1 and 2</li></ul>
+<div class="warn"><p><b>Connect nothing but the UPL to the device's outputs.</b> No headphones, amplifier or speakers: many tests play full-scale tones, which can damage them and your hearing.</p></div>
+<ol>
+<li>Plug the DAC into the PC, and its left and right outputs into analyzer inputs 1 and 2.</li>
+<li>In Windows, set that output's volume to <b>100&nbsp;%</b> and turn off audio enhancements. A lower volume makes the noise look worse than it is.</li>
+<li>On the page, press <b>USB DAC or dongle</b> and pick your DAC from the list.</li>
+<li>Choose the sample rates and bit depth. Simple dongles do 44.1 and 48&nbsp;kHz only.</li>
+<li>Choose <b>Quick check</b>, then <b>Run</b>. After about a minute you'll have the output level, left/right balance and DC offset, and it should say <code>lock: YES</code>.</li>
+<li>If that looks right, start again with <b>Everything (full suite)</b>. It takes about 25 minutes for four sample rates over GPIB, and longer over serial.</li>
+</ol>
+<p>The report opens on the page when the test ends. Every run is also saved in its own folder under <code>results</code>, with the graphs and the raw numbers as CSV files.</p>
+
+<h3>Long tests check first</h3>
+<p>Before the full suite or the THD+N test, the page takes a few quick readings. If there's no signal, a channel is missing or the volume is far too low, it stops and tells you what to fix.</p>
+
+<h3>Then compare and repeat</h3>
+<p>Under <b>Recent runs</b>, <b>Compare</b> puts two runs side by side, <b>Run again</b> repeats one, and <b>Explain with AI</b> copies the result as a prompt for any AI assistant.</p>
+
+<h2 id="other">Other devices</h2>
+<div class="tw"><table>
+<thead><tr><th>You're testing</th><th>Connect</th><th>Good to know</th></tr></thead>
+<tbody>
+<tr><td>DAC with S/PDIF or AES input</td><td>UPL digital output to the DAC, DAC outputs to the analyzer</td><td>Needs option UPL-B2 (up to 48&nbsp;kHz) or UPL-B29 (up to 96&nbsp;kHz)</td></tr>
+<tr><td>Preamp or line stage</td><td>UPL generator to its inputs, its outputs to the analyzer</td><td>The THD+N test drives it into clipping on purpose</td></tr>
+<tr><td>Phono stage</td><td>Same as a preamp</td><td>The tile sets 5&nbsp;mV in, for moving magnet, and compares with the RIAA curve</td></tr>
+<tr><td>ADC or audio interface input</td><td>UPL generator to its input, USB to the PC</td><td>New: not yet tried on a real UPL</td></tr>
+<tr><td>The UPL itself</td><td>Nothing: remove all front-panel cables</td><td>Runs the R&amp;S factory selftest and shows every reading</td></tr>
+</tbody></table></div>
+<p>No instrument at hand? Tick <b>dry-run</b> in a DAC or analog test's form to see what it would do. The numbers are made up, and marked as such.</p>
+
+<h2 id="trouble">If something's wrong</h2>
+<h3>Probe gets no answer over serial</h3>
+<p>Check <b>Remote via</b> on the UPL first. If the UPL switches to REMOTE but never answers, the cable is probably missing its handshake lines. As a workaround, set the UPL's COM2 handshake to XON/XOFF and choose XON/XOFF on the page as well.</p>
+<h3>A GPIB device shows up at every address</h3>
+<p>The UPL is still set to COM2. Set <b>Remote via</b> to IEC.</p>
+<h3>The test stops: level too low</h3>
+<p>Turn the DAC's own volume and the Windows volume up to maximum, then press <b>Check again</b>.</p>
+<h3>THD+N is much worse than published figures</h3>
+<p>Look for a ground loop: a USB device is grounded through the PC, and the UPL through the mains. Try an audio isolation transformer between the device and the UPL.</p>
+<h3>You need to stop a test</h3>
+<p>Press <b>Stop</b> and wait a moment: it finishes the current reading, mutes the generator and still writes a report. Avoid <b>Force stop</b>. Over GPIB it can hang the UPL until you switch it off and on.</p>
+<div class="warn"><p><b>Stop and the check before long tests are new</b> and haven't been tried on a real UPL yet. The first time you press Stop, look at the UPL's screen to confirm the generator is muted.</p></div>
+
+<h2>Read more</h2>
+<ul>
+<li><a href="https://github.com/ScaleDIN/upl-testbench/blob/master/webui/README.md">The web page in detail</a></li>
+<li><a href="https://github.com/ScaleDIN/upl-testbench/blob/master/README.md">All the tests, and using them from the command line</a></li>
+<li><a href="https://github.com/ScaleDIN/upl-testbench/blob/master/SELFTEST_README.md">The selftest</a>, the <a href="https://github.com/ScaleDIN/upl-testbench/blob/master/DCX2496_README.md">Behringer DCX2496</a> and the <a href="https://github.com/ScaleDIN/upl-testbench/blob/master/M51_README.md">NAD M51</a></li>
+<li><a href="https://github.com/ScaleDIN/upl-testbench/issues">Report a problem</a></li>
+</ul>
+</main>
+
+<footer>An independent project, not made or endorsed by Rohde &amp; Schwarz, under the <a href="https://github.com/ScaleDIN/upl-testbench/blob/master/LICENSE">MIT licence</a>. It contains no R&amp;S firmware or manuals.</footer>
+</body>
+</html>

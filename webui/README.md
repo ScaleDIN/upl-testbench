@@ -48,6 +48,57 @@ probes which sample rates the DAC accepts, then runs `dac_test`), and `--probe-o
 everything. For a DAC with an S/PDIF or AES input instead of USB, leave **source → upl** — the UPL
 generates the digital stream itself.
 
+## Start with the device
+
+- **Device tiles** (USB DAC, S/PDIF DAC, preamp, phono stage, ADC, DCX2496, the UPL itself) open the
+  guided questions with everything that device implies already answered.
+- **Save setup** is on the last guided screen, in every form and on each checked AI step. Saved setups
+  appear under the tiles with **Run**, **Edit** and **Delete**. They're kept in `webui/setups.json`.
+- **Compare** on a past run, then **Compare with this** on another of the same kind, makes a report of
+  the two: settings that differ, the figures with their change, and both runs' graphs overlaid. The older
+  run is always the reference. Works for DAC, analog, ADC and selftest runs, old ones included; only what
+  both runs measured is compared. Also `python compare.py <run folder> <run folder>`; the reports go to
+  `results/compare/`.
+- **Run again** on a past run repeats it with the same settings, including runs started from the
+  command line. Runs older than the results reports, and scripts since removed, don't offer it.
+- The current UPL connection is always used; setups don't store one. Audio devices are stored by name,
+  because Windows renumbers them: a setup won't run if its device isn't connected. A past run that
+  recorded only a number opens in the form so you can pick the device.
+- Long forms show the usual options; the rest are under **Advanced**.
+
+## Before a long test, and afterwards
+
+- **Pre-flight check.** `all` and `thdn` (DAC, analog and ADC tests) first measure level, frequency, DC
+  and THD+N at every sample rate, and stop if the rest would be wasted: no signal, no lock, volume left
+  down, a missing channel, heavy distortion, or DC on the output. The page says what to fix and offers
+  **Check again**, **Change settings** and **Run anyway** (`--no-preflight`). The same check runs from the
+  command line; the limits are at the top of `../preflight.py`.
+- **Result in one line.** Finished runs show their main figures above the output, in the run history and
+  in `results/index.html`, old runs included. Figures are the worse channel; a range means the sample
+  rates differ. Impulse, spectrum, J-test, jitter,
+  filter and multitone results are included when the line has room. A harmonic, hum or image is only named if it stands clear
+  of the noise around it; a smeared tone reads "TONE NOT CLEAN". `python headline.py` lists them all.
+
+## Not sure what to run? Ask your AI
+
+No API key, and nothing is sent anywhere: you copy a prompt into any AI and paste its reply back.
+
+- **What do you want to find out?** Type a question ("is my dongle as good as ASR says?") and press
+  **Copy AI prompt**. The prompt holds every test and option (read from the scripts), this PC's audio
+  devices and the known pitfalls. Paste the AI's reply back and press **Check the plan**: each step
+  is checked against the real scripts, and shown with its wiring, settings and **Run**, **Dry run** and
+  **Edit in form**. A step with a made-up test, option or device says why it can't run.
+- **Explain with AI** on a finished run copies its results plus the UPL's own limits as a prompt.
+  Folder paths and the UPL's serial number are left out.
+
+## Stopping, and tests that ask you something
+
+- **Stop** waits for the current reading, mutes the generator if the test used it, and still writes a
+  report (marked interrupted). **Force stop** then appears; it ends the script at once, which in the
+  middle of a GPIB transfer can hang the UPL until it is switched off and on.
+- When a test waits for you (`setlevel`, `tracking`, `cmrr`, the DAC one-shot), an answer box appears
+  under the output.
+
 ## What you get
 
 - **Every script in the project, grouped** (Measurements, Instrument, DUT control, Soundcard,
@@ -69,14 +120,21 @@ Two ways, both producing an ordinary `measurements/<name>.py`:
    - **Blocks** — arrange building blocks (reset, loopback, set tone, sweep, measure, raw SCPI, …),
      reorder by dragging, then **Save & use**. It writes a real, readable script on
      `upl_capture.connect()` + `report.Run` that you can edit and commit like any other.
-   - **AI assist** — for anything the blocks don't cover, it builds a **portable prompt** (your
+   - **AI assist** — for a *new* measurement the blocks don't cover, it builds a **portable prompt** (your
      description + a fixed API contract) to paste into *any* AI assistant; paste the returned
      script back to save it. Nothing is tied to one AI provider and no API key is needed.
 
 ## How it works
 
 - `server.py` — a small `http.server`: lists tests, runs the chosen one as a subprocess, streams
-  stdout over Server-Sent Events, serves `results/` read-only, saves the connection.
+  stdout over Server-Sent Events, serves `results/` read-only, saves the connection. Refuses requests
+  that don't come from this page, since it runs scripts.
+- `setups.py` — saved setups, finding an audio device by name, and reading a past run's command.
+- `../compare.py` — compares two runs from their CSV files.
+- `../headline.py` — a run's one-line result, read from its CSV files.
+- `../preflight.py` — the go/no-go rules before a long test.
+- `ai.py` — the two AI prompts, and the check of the AI's plan.
+- `../graceful_stop.py` — how a script started here is stopped between instrument transfers.
 - `introspect.py` + `_introspect_boot.py` — read a script's `argparse` tree **without editing the
   script**, by running it in a subprocess with `parse_args` intercepted before it does any work.
 - `page.py` — assembles the single page from `ui/` and the kit, gzipped, rebuilt on file change.
