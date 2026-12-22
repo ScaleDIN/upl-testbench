@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-22 · `master` is the only branch; the update check and plugins are committed but may not be pushed yet (`git status`).
+**Updated:** 2026-12-22 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
 Quick start page: https://scaledin.github.io/upl-testbench/
 
 ## Next: try it on the real UPL
@@ -41,10 +41,8 @@ Up to the automatic checks: pull request 1, merged 2026-12-22. The rest: committ
   against a made-up list). Only this repository is listed.
 
 ## In progress
-- **Plugins aren't on GitHub until this is pushed**, so the real list is empty now. After pushing, press "Look on
-  GitHub" once: all six should say "installed". A real install from GitHub has not been tried.
-- **No release exists yet**, so the check says "no version has been released on GitHub yet". After pushing, make
-  release `v1.0`, then press the button once: it should say "You're up to date".
+Nothing. Release `v1.0` was made on 2026-12-22 and the update check finds it. The plugin list and an install (into a
+temporary folder) were tried against the real GitHub.
 
 ## Small things
 - `../docs/webui.jpg` was taken before the plugins: the DCX2496 tile now comes before the ADC one.
