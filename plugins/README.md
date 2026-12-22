@@ -71,9 +71,11 @@ Give it a `--dry-run` that uses `DryRunUPL`, so it can be tried without a UPL.
 | `TILES` | tiles for "What are you testing?": label, hint and the answers they imply |
 | `DOMAINS`, `GUIDED` | an entry for the first guided question, and `{its value: function(answers)}` returning the next question or the plan (`question`, `measurements` and `plan` in `plugin_host.py`) |
 | `HEADLINE` | `{test: function(run folder)}` returning the parts of the one-line result; `test` is the name given to `Run` |
-| `COMPARE` | `{test: {"files": CSV names, "read": function(run)}}` for the Compare button |
+| `COMPARE` | `{test: {"files": CSV names, "read": function(run)}}` for the Compare button. A file name ending in `_` matches one file per sample rate (`fr_` for `fr_48000.csv`); add `"volts": True` if levels are the input in V instead of dBFS |
 
-It is loaded into the web UI's own process, so keep it quick and don't open ports or audio devices there. If it fails,
+`headline.py` has the pieces for the last two: `read_csv`, `number`, `worst`, `span`, `thdn_text`, `common`, `signal`.
+
+`plugin.py` is loaded into the web UI's own process, so keep it quick and don't open ports or audio devices there. If it fails,
 the plugin is listed with the error, its scripts still run, and the other plugins aren't affected.
 
 `python tools/checks.py` checks that every plugin loads.

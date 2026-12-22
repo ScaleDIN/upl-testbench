@@ -2,7 +2,7 @@
 
 Working notes for the Rohde & Schwarz UPL audio analyzer. Captures what we found in the
 v3.06 firmware install media and the plan/tools for (a) keeping the instrument alive long‑term
-and (b) getting measurement data off it easily. Last updated 2026‑09‑24.
+and (b) getting measurement data off it easily. Last updated 2026‑12‑22.
 
 **For "how do I actually run the tools/tests," see `README.md` (general) and
 `SELFTEST_README.md` (standalone, for `upl_selftest.py`) — both added 2026‑09‑23. This file

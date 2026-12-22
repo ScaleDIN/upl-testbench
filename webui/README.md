@@ -5,8 +5,10 @@ form that is **built automatically from the script's own `argparse`**, press **R
 output live, and read the finished report inline. New tests load with no code changes, and a wizard
 builds new ones.
 
+Run these in the project's main folder, not in `webui`:
+
 ```powershell
-pip install -r ..\requirements.txt
+python -m pip install -r requirements.txt
 python -m webui            # http://localhost:8787/
 python -m webui --open     # and open it in a browser
 python -m webui --port 8080 --host 0.0.0.0   # reachable from another machine
@@ -70,7 +72,8 @@ generates the digital stream itself.
 
 Each kind of test is a plugin in `../plugins/`. **Plugins**, near the bottom of the page, shows the installed ones.
 **Look on GitHub** lists those in this project's repository, with **Install** beside the ones you don't have; nothing
-is installed until you press it, and not while a test is running. See [`plugins/README.md`](../plugins/README.md).
+is installed until you press it, and not while a test is running. A plugin with a newer version on GitHub gets
+**Update**, which keeps the old one in `plugins/.old/`; a copy made with `git clone` is told to use `git pull`. See [`plugins/README.md`](../plugins/README.md).
 
 ## Updates
 
@@ -151,8 +154,9 @@ version, write a [plugin](../plugins/README.md)):
 - `plugin_store.py` — the plugin list from GitHub, and installing one.
 - `updates.py` — the version check, and every request to GitHub.
 - `setups.py` — saved setups, finding an audio device by name, and reading a past run's command.
-- `../compare.py` — compares two runs from their CSV files.
-- `../headline.py` — a run's one-line result, read from its CSV files.
+- `../compare.py` — compares two runs from their CSV files; each plugin says which figures.
+- `../headline.py` — a run's one-line result, read from its CSV files; each plugin puts its own together.
+- `guided.py` — the guided setup; its questions come from the plugins.
 - `../preflight.py` — the go/no-go rules before a long test.
 - `ai.py` — the two AI prompts, and the check of the AI's plan.
 - `../graceful_stop.py` — how a script started here is stopped between instrument transfers.

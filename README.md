@@ -7,7 +7,8 @@ Background, firmware analysis, and the full narrative of how everything here was
 discovered/verified is in `CLAUDE.md` — this file is the "how do I actually run things" reference.
 
 **New here? Start with the [quick start](https://scaledin.github.io/upl-testbench/)** (source: `docs/index.html`): install, connect the
-UPL and run a first test from the web page, no command line beyond starting it.
+UPL and run a first test from the web page, no command line beyond starting it. [webui/README.md](webui/README.md)
+describes the page in detail.
 
 Separate guides:
 - **[SELFTEST_README.md](SELFTEST_README.md)**: the UPL's own self-test.
@@ -926,7 +927,8 @@ for when that isn't available or you want a single member on stdout.)
 
 | Folder | Contents |
 |---|---|
-| top level | UPL control (`upl_capture.py`, `ser_in.py`), `rig.py` (measuring code the tests share), `report.py` (results folders + reports), `upl_selftest.py`, `audio_tests.py`; DUT drivers and their tools (`dcx2496.py`, `nad_m51.py`, see the equipment guides) |
+| top level | UPL control (`upl_capture.py`, `ser_in.py`), `rig.py` (measuring code the tests share), `plugin_host.py` (finds the plugins), `headline.py` and `compare.py` (one-line results and comparing runs), `preflight.py` (the check before long tests), `report.py` (results folders + reports), `upl_selftest.py`, `audio_tests.py`; DUT drivers and their tools (`dcx2496.py`, `nad_m51.py`, see the equipment guides) |
+| `webui/` | the web page for running everything here: `python -m webui --open`. [Guide](webui/README.md) |
 | `docs/` | the quick start page, made for GitHub Pages |
 | `plugins/` | the tests, one folder per kind of device: each script drives the UPL (and usually a DUT) through a test and writes a results folder. [How they work and how to write one](plugins/README.md) |
 | `measurements/` | your own single-file tests |
@@ -942,6 +944,7 @@ for when that isn't available or you want a single member on stdout.)
   confirmed and how, every bug hit and its fix, every measurement result with its reference
   numbers, and the reasoning behind every tool's design. The authoritative source if this README
   and the code ever disagree.
+- **`webui/README.md`** — the web page; **`plugins/README.md`** — the tests as plugins, and writing one.
 - **`SELFTEST_README.md`** — standalone guide for `upl_selftest.py`.
 - **`DCX2496_README.md`**, **`M51_README.md`** — per-device guides for units the PC also controls.
 - **[UltradrivePi's protocol.md](https://github.com/geftactics/UltradrivePi/blob/30c4745a548569538f67613683695cec0d298ee0/protocol.md)** — the DCX2496's full reverse-engineered serial protocol (another project's document).

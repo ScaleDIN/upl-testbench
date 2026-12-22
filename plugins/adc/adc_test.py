@@ -13,9 +13,9 @@ no UPL analyzer - only the generator.
 Wiring (e.g. a Behringer UCA202): UPL generator out -> the device's line input (the UCA202 has RCA
 inputs, so XLR->RCA adapters from the BAL output, or a BNC->RCA from --unbal), USB to this PC.
 
-    python adc_test.py --port GPIB0::20::INSTR --device <input> check
-    python adc_test.py --port GPIB0::20::INSTR --device <input> --fs 44100,48000 --bits 16 all
-    python adc_test.py --dry-run all              # offline: synthesises the recording
+    python plugins/adc/adc_test.py --port GPIB0::20::INSTR --device <input> check
+    python plugins/adc/adc_test.py --port GPIB0::20::INSTR --device <input> --fs 44100,48000 --bits 16 all
+    python plugins/adc/adc_test.py --dry-run all              # offline: synthesises the recording
 
 --device is the sounddevice INPUT index (upl's web UI lists them; or `python -m sounddevice`).
 NOTHING here has been run against hardware yet; the SCPI generator commands and the WASAPI exclusive
