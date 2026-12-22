@@ -5,7 +5,7 @@ Where the work stands, for picking it up in a new session. How it works: `README
 **Updated:** 2026-12-22 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
 
-**Committed** on `master` (2026-12-22), not pushed yet.
+**Committed and pushed** to `master` (2026-12-22).
 
 ## Next
 1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
