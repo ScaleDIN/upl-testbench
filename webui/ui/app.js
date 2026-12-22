@@ -344,11 +344,34 @@
   }
 
   // ---------------------------------------------------------------- recent runs
+  let CMP = null;     // the first run picked for a comparison
+  async function compareWith(r, btn) {
+    if (!CMP) { CMP = r; loadRuns(); return; }
+    btn.disabled = true; btn.textContent = 'Comparing…';
+    let d; try { d = await (await jpost('/api/compare', { a: CMP.href, b: r.href })).json(); } catch (e) { d = { error: 'the comparison failed' }; }
+    btn.disabled = false;
+    if (!d.ok) { btn.textContent = 'Compare with this'; $('cmpmsg').textContent = d.error; return; }
+    CMP = null; loadRuns();
+    const url = '/results/' + d.href;
+    $('cmplink').href = url; $('cmpframe').src = url;
+    $('cmpexplain').onclick = () => explainRun(d.href, $('cmpexplain'));
+    $('cmpcard').style.display = ''; $('cmpcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('cmpclose').onclick = () => { $('cmpcard').style.display = 'none'; $('cmpframe').src = 'about:blank'; };
+
   async function loadRuns() {
     try {
       const d = await K.getJSON('/api/runs');
       const box = $('runs'); box.innerHTML = '';
-      (d.runs || []).slice(0, 40).forEach((r) => {
+      if (CMP) {
+        const bar = document.createElement('div'); bar.className = 'cmpbar'; bar.setAttribute('role', 'status');
+        bar.innerHTML = '<div>Comparing <b>' + K.esc(CMP.label || CMP.test) + '</b> (' + K.esc(CMP.started || '') + '). Pick another ' + K.esc(CMP.test) + ' run below.</div><div class="msg bad" id="cmpmsg"></div>';
+        button(bar, 'Cancel', () => { CMP = null; loadRuns(); }, 'hbtn');
+        box.appendChild(bar);
+      }
+      // while picking the second run, only (and all) those it can be compared with
+      const list = CMP ? d.runs.filter((r) => r.comparable && r.test === CMP.test && r.href !== CMP.href) : (d.runs || []).slice(0, 40);
+      list.forEach((r) => {
         const a = document.createElement('a'); a.href = '/results/' + r.href; a.target = '_blank';
         const st = (r.status || '').replace('complete', 'complete');
         a.innerHTML = '<span class="st ' + K.esc(st) + '">' + K.esc(st) + '</span> <span class="rt">' + K.esc(r.label || r.test) + '</span>'
@@ -357,7 +380,7 @@
         const row = document.createElement('div'); row.className = 'run'; row.appendChild(a);
         const x = document.createElement('button'); x.className = 'hbtn'; x.textContent = 'Explain with AI';
         x.title = 'Copies this result as a prompt; paste it into any AI';
-        x.onclick = () => explainRun(r.href, x); row.appendChild(x);
+        x.onclick = () => explainRun(r.href, x); if (!CMP) row.appendChild(x);
         if (r.again) {
           const g = document.createElement('button'); g.className = 'hbtn'; g.textContent = 'Run again';
           // an audio device known only by its old number has to be picked again
@@ -367,8 +390,9 @@
             if (pick) { openInForm(r.again.test, r.again.sub, Object.assign({}, r.again.args, { device: '' }), r.again.label); $('goerr').textContent = 'pick the audio device, then Run'; return; }
             const err = await startRun(r.again); if (err) flash(g, err);
           };
-          row.appendChild(g);
+          if (!CMP) row.appendChild(g);
         }
+        if (r.comparable) button(row, CMP ? 'Compare with this' : 'Compare', (b) => compareWith(r, b), CMP ? '' : 'hbtn');
         box.appendChild(row);
       });
       if (!box.children.length) box.innerHTML = '<p class="mut">No runs yet.</p>';

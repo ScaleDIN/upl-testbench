@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (not pushed, not merged into `master`)
+**Updated:** 2026-12-22 · **Branch:** `webui-fixes-ai-prompts` (pushed up to the pre-flight part, not merged into `master`)
 
 ## Done
 - Commit "webui: safe Stop, live output, AI prompts, and form/save fixes": dry-run tested.
@@ -13,6 +13,9 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
 - Pre-flight check before `all`/`thdn` (`preflight.py`) and one-line results (`headline.py`): tested on the
   old runs' data, on simulated faulty devices and in the browser.
+
+- Run comparison (`../compare.py`, "Compare" in Recent runs): tested on pairs of old DAC, analog and
+  selftest runs, on dry-run ADC data, and in the browser.
 
 ## In progress
 - Nothing.
@@ -26,7 +29,7 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 - The AI prompts have not been tried with a real AI's reply.
 
 ## Suggested next, not decided
-- Comparing two runs side by side.
+- Overlaying more than two runs, or comparing impulse, jitter and filter results.
 - One-line results for impulse, FFT, J-test and filter runs, which have none.
 
 ## Practical

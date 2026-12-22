@@ -68,8 +68,28 @@ def _thdn(vals, where=""):
     return "THD+N " + _span(vals, " dB") + where + (" (near the UPL's own limit)" if vals[-1] <= UPL_FLOOR else "")
 
 
+def response_rows(d):
+    """fr.csv's readings of the tone itself (selective, RMSS), so noise and images don't count as
+    response. Broadband (RMS) only where the selective filter couldn't be used."""
+    sets = {}
+    for r in _rows(d, "fr.csv"):
+        f = _n(r.get("freq_Hz"))
+        if f is None or _n(r.get("L_V")) is None:
+            continue
+        if r.get("mode") == "RMSS" and r.get("analyzer") == "A100" and f < 60:
+            continue                     # that filter can't be installed there; older runs logged junk
+        both = sets.setdefault((r.get("fs"), r.get("analyzer"), r.get("pass")), {"RMSS": [], "RMS": []})
+        both.setdefault(r.get("mode"), []).append((f, r))
+    out = []
+    for both in sets.values():
+        have = both["RMSS"]                      # the two sweeps' frequencies differ by a hair
+        fill = [q for q in both["RMS"] if not any(abs(q[0] / f - 1) < 0.02 for f, _ in have)]
+        out += [r for _, r in sorted(have + fill, key=lambda q: q[0])]
+    return out
+
+
 def _response(d):
-    rows = [r for r in _rows(d, "fr.csv") if r.get("mode") == "RMS"]
+    rows = response_rows(d)
     ref = "L_dB_re1k" if rows and "L_dB_re1k" in rows[0] else "L_dB_re997"
     devs, lr = [], []
     riaa = any(r.get("riaa_dB_re1k") for r in rows)

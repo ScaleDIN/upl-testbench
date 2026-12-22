@@ -49,6 +49,12 @@ DC) and passes the good ones. `thdn` alone now also gets S/N, since `check` give
 `headline.py` builds the one-line result from a run's CSVs, so old runs have one too. **New on the wire:
 only the extra THD+N reading in `check`; not yet run live.**
 
+**Same day: run comparison** (`compare.py`, "Compare" in the web UI's run history), from the CSVs, so old runs
+work. Response is taken from the *selective* readings (`headline.response_rows`): broadband at 44.1k counts
+noise and images as level (Elektor L +0.63 dB at 20 kHz broadband, −1.12 selective). A100 selective points
+below 60 Hz are skipped (`-111` there, old runs logged noise). This corrected some old headlines too.
+Seen in `mystery_all_20260925-220137`: at 44.1k only, a real −5.6 dB dip at 4.3 kHz (both filters, both passes).
+
 ## Results folders and reports (2026‑09‑24)
 
 Every measurement script now writes **one folder per run**, `results/<test>/<label>_<YYYYMMDD-HHMMSS>/`,

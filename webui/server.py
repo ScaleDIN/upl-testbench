@@ -18,6 +18,7 @@ Routes
   GET  /api/run/status        the active (or last) run: status, lines offset, result href
   GET  /api/run/stream        Server-Sent Events: live stdout, then a 'done' event
   POST /api/run/stop          ask the run to stop after its current reading; {force: true} kills it
+  POST /api/compare           {a, b}: two runs' hrefs -> their comparison report's href
   POST /api/run/input         {text}: a line for a script that is waiting for Enter
   POST /api/ai/plan_prompt    {want} -> a prompt for any AI, asking for a test plan as JSON
   POST /api/ai/plan_check     {text} -> the AI's reply checked against the real scripts
@@ -55,6 +56,7 @@ import guided  # noqa: E402
 import ai  # noqa: E402
 import setups  # noqa: E402
 import headline  # noqa: E402
+import compare  # noqa: E402
 import preflight  # noqa: E402
 
 try:
@@ -453,11 +455,36 @@ def list_runs(limit=200):
     specs = {c["id"]: c["spec"] for c in catalogue() if c["spec"].get("ok")}
     for r in runs:
         r["again"] = setups.from_run(r, specs)
-        r["headline"] = headline.of_run(r, os.path.join(RESULTS, os.path.dirname(r["href"])))
+        d = os.path.join(RESULTS, os.path.dirname(r["href"]))
+        r["headline"] = headline.of_run(r, d)
+        r["comparable"] = compare.comparable(r.get("test"), d) and not r["headline"].startswith("Dry run")
     return runs
 
 
 # --------------------------------------------------------------------------- HTTP
+def compare_runs(a, b):
+    """compare.py on two runs, the older one first. In its own process: it draws a lot of graphs."""
+    dirs = []
+    for href in (a, b):
+        d = os.path.normpath(os.path.join(RESULTS, os.path.dirname(str(href))))
+        if not d.startswith(os.path.abspath(RESULTS) + os.sep) or not os.path.isfile(os.path.join(d, "run.json")):
+            return {"ok": False, "error": "no such run"}
+        with open(os.path.join(d, "run.json"), encoding="utf-8") as f:
+            dirs.append((json.load(f).get("started", ""), d))
+    dirs.sort(key=lambda q: q[0])
+    try:
+        p = subprocess.run([sys.executable, "compare.py"] + [os.path.relpath(d, ROOT) for _, d in dirs], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "the comparison took too long"}
+    href = next((_href_from_report_line(x) for x in p.stdout.splitlines() if x.startswith("Report: ")), None)
+    if p.returncode or not href:
+        why = (p.stderr.strip().splitlines() or ["it failed"])[-1]
+        return {"ok": False, "error": why.split("error: ")[-1]}
+    return {"ok": True, "href": href, "headline": p.stdout.splitlines()[0]}
+
+
 def _device_rows(test):
     """The audio devices a test's --device counts: inputs for the ADC test, else outputs."""
     if test.endswith("/adc_test.py"):
@@ -580,6 +607,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/run/input":
             ok = RUNNER.send(str(self._body().get("text", "")))
             self._send(200 if ok else 409, {"ok": ok}); return
+        if path == "/api/compare":
+            body = self._body()
+            self._send(200, compare_runs(body.get("a", ""), body.get("b", ""))); return
         if path == "/api/setups/save":
             self._save_setup(self._body()); return
         if path == "/api/setups/delete":

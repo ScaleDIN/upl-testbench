@@ -51,6 +51,8 @@
 #runstatus.running{color:var(--acc);border-color:var(--acc)}
 #runstatus.complete{color:var(--ok);border-color:var(--ok)}
 #runstatus.stopped{color:var(--warn);border-color:var(--warn)}
+#cmpframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.cmpbar{position:sticky;top:0;background:var(--card,var(--bg));border:1px solid var(--acc,var(--line));border-radius:7px;padding:8px;margin-bottom:6px;font-size:13px}
 #runresult{border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:7px;padding:9px 12px;margin:0 0 10px;font-weight:600}
 #runresult.stopped{border-left-color:var(--warn)}
 #runresult.failed,#runresult.interrupted,#runresult.error{border-left-color:var(--bad)}

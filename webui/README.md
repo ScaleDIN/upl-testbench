@@ -54,6 +54,11 @@ generates the digital stream itself.
   guided questions with everything that device implies already answered.
 - **Save setup** is on the last guided screen, in every form and on each checked AI step. Saved setups
   appear under the tiles with **Run**, **Edit** and **Delete**. They're kept in `webui/setups.json`.
+- **Compare** on a past run, then **Compare with this** on another of the same kind, makes a report of
+  the two: settings that differ, the figures with their change, and both runs' graphs overlaid. The older
+  run is always the reference. Works for DAC, analog, ADC and selftest runs, old ones included; only what
+  both runs measured is compared. Also `python compare.py <run folder> <run folder>`; the reports go to
+  `results/compare/`.
 - **Run again** on a past run repeats it with the same settings, including runs started from the
   command line. Runs older than the results reports, and scripts since removed, don't offer it.
 - The current UPL connection is always used; setups don't store one. Audio devices are stored by name,
@@ -123,6 +128,7 @@ Two ways, both producing an ordinary `measurements/<name>.py`:
   stdout over Server-Sent Events, serves `results/` read-only, saves the connection. Refuses requests
   that don't come from this page, since it runs scripts.
 - `setups.py` — saved setups, finding an audio device by name, and reading a past run's command.
+- `../compare.py` — compares two runs from their CSV files.
 - `../headline.py` — a run's one-line result, read from its CSV files.
 - `../preflight.py` — the go/no-go rules before a long test.
 - `ai.py` — the two AI prompts, and the check of the AI's plan.
