@@ -1,0 +1,14 @@
+{
+  "key": "dcx",
+  "title": "DCX2496 wiring comparison",
+  "about": "One DCX2496 output measured balanced, then single-ended.",
+  "version": "1.0",
+  "api": 1,
+  "order": 60,
+  "tests": [
+    {
+      "script": "dcx_balanced_test.py",
+      "title": "DCX balanced vs single"
+    }
+  ]
+}

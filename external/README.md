@@ -12,7 +12,7 @@ shared by UPL owners in the diyAudio thread
 
 | Folder | What goes there | Required? |
 |---|---|---|
-| [`upa-cd/`](upa-cd/) | the R&S Audio Test Disc UPA‑CD as WAV files, zipped | **required** for `measurements/upacd_test.py` disc-track tests (it reads tracks straight out of the zip); its `--wav` mode doesn't need it |
+| [`upa-cd/`](upa-cd/) | the R&S Audio Test Disc UPA‑CD as WAV files, zipped | **required** for `plugins/upacd/upacd_test.py` disc-track tests (it reads tracks straight out of the zip); its `--wav` mode doesn't need it |
 | [`manuals/`](manuals/) | UPL operating manuals Vol.1/Vol.2, data sheet, service manuals | optional, strongly recommended: Vol.2 is the SCPI reference |
 | [`application-notes/`](application-notes/) | R&S UPL/UPD application notes (1GAxx), with their example programs | optional: working SCPI in R&S's own BASIC programs |
 | [`selftest-program/`](selftest-program/) | `SELFTEST_Program.TXT`, R&S's factory selftest in UPL BASIC | optional: the source `upl_selftest.py` was built from (not read at run time) |

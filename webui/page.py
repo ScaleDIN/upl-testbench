@@ -57,7 +57,7 @@ def build(title="R&S UPL"):
     kit_js = "\n".join(_strip_js(_read(os.path.join(KIT, f))) for f in KIT_JS)
     # app.js first (defines the page + window.startRun), then the modal scripts that use it.
     dev_js = [_strip_js(_read(os.path.join(UI, "app.js")))]
-    for extra in ("guided.js", "wizard.js", "ai.js"):
+    for extra in ("guided.js", "wizard.js", "ai.js", "updates.js", "plugins.js"):
         p = os.path.join(UI, extra)
         if os.path.isfile(p):
             dev_js.append(_strip_js(_read(p)))

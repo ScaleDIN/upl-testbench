@@ -49,6 +49,17 @@ DC) and passes the good ones. `thdn` alone now also gets S/N, since `check` give
 `headline.py` builds the one-line result from a run's CSVs, so old runs have one too. **New on the wire:
 only the extra THD+N reading in `check`; not yet run live.**
 
+**Same day: update check** (`webui/updates.py`, `VERSION`): the server asks GitHub for the latest release, on a button
+or once a day if turned on; it installs nothing. Only releases count, so a version isn't announced until one is made.
+
+**Same day: the tests became plugins** (`plugins/<key>/`, `plugin_host.py`, `plugins/README.md`), after the Alpaca
+hub's drivers. **Paths moved: everything below that says `measurements/dac_test.py`, `analog_test.py`, `adc_test.py`,
+`dac_oneshot.py`, `filter_test.py`, `upacd_test.py` or `dcx_balanced_test.py` is now `plugins/dac|analog|adc|dac|filter|upacd|dcx/`,
+and `measurements/dut_specs` is `dut_specs/`.** The `Rig`, the signal sources and the spectrum analysis moved
+unchanged out of `dac_test.py` into `rig.py`, so `analog_test.py` no longer imports the DAC test. Compared with the
+version before by recording every command of 49 dry runs: identical. Not yet run live. `webui/plugin_store.py` lists and
+installs plugins from this repository only, checking each file's git hash.
+
 **Same day: run comparison** (`compare.py`, "Compare" in the web UI's run history), from the CSVs, so old runs
 work. Response is taken from the *selective* readings (`headline.response_rows`): broadband at 44.1k counts
 noise and images as level (Elektor L +0.63 dB at 20 kHz broadband, −1.12 selective). A100 selective points

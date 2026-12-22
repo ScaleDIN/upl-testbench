@@ -29,10 +29,10 @@ For all the tests below: **UPL generator output → DCX2496 input A**; **DCX2496
 analyzer input 1** (both XLR balanced). The UPL is both generator and analyzer, with the DCX2496 in
 between. A second output into analyzer input 2 is optional (`--dut-out out1,out2`).
 
-## Measuring it (`measurements/analog_test.py --dut dcx`)
+## Measuring it (`plugins/analog/analog_test.py --dut dcx`)
 
 The DCX is measured by the general analog suite, which drives the DCX over `--dut-port` as well:
-see [README.md, analog DUT characterization](README.md#analog-dut-characterization-preamps-and-friends-measurementsanalog_testpy)
+see [README.md, analog DUT characterization](README.md#analog-dut-characterization-preamps-and-friends-pluginsanaloganalog_testpy)
 for every test. `--dut dcx` first sets the measured output(s) **flat: unmuted, EQ off, crossover
 off, limiter off, gain 0 dB**, and leaves them flat at the end. The protocol can't read the DCX's
 settings back, so they are *not* restored: save a preset on the DCX first if you want it back.
@@ -41,21 +41,21 @@ One output (the default, `out1`) means a one-channel run (`--mono`).
 ```bash
 # everything: gain, FR, THD+N and THD vs frequency and level (to clipping), noise and EIN,
 # IMD, Zin/Zout, plus the DCX's own gain law, filter types and limiter
-python measurements/analog_test.py --port COM7 --vin 1 --dut dcx --dut-port COM2 --label out1 all
+python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx --dut-port COM2 --label out1 all
 
 # filter-type comparison at one cutoff (Butterworth / Bessel / Linkwitz-Riley)
-python measurements/analog_test.py --port COM7 --vin 1 --dut dcx xover \
+python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx xover \
     --types but12,but24,bes24,lr24,but48 --freqs 500
 
 # a family of cutoffs of one type, on one graph; --side lp for low-pass
-python measurements/analog_test.py --port COM7 --vin 1 --dut dcx xover --types lr24 --freqs 100,300,1000,3000
+python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx xover --types lr24 --freqs 100,300,1000,3000
 
 # gain accuracy (-15..+15 dB) and the limiter
-python measurements/analog_test.py --port COM7 --vin 1 --dut dcx gainlaw
-python measurements/analog_test.py --port COM7 --vin 1 --dut dcx limiter --thresh -10
+python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx gainlaw
+python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx limiter --thresh -10
 
 # the DCX exactly as it is set up (a real speaker preset): no writes at all
-python measurements/analog_test.py --port COM7 --vin 1 --dut dcx --dut-asis fr
+python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx --dut-asis fr
 ```
 
 `xover` prints each curve's −3 dB and −6 dB frequencies and its stopband slope. Butterworth is
@@ -71,14 +71,14 @@ These replace `dcx_sweep.py`, `dcx_thdn.py`, `dcx_thd_vs_thdn.py` and `dcx_gaunt
 result means the UPL was left in a digital-instrument state; the script's `*RST` and the
 `INST?` readback in its log cover that (see `CLAUDE.md`, "FIRST REAL AUTOMATED CROSSOVER MEASUREMENT").
 
-## Balanced vs single-ended (`measurements/dcx_balanced_test.py`)
+## Balanced vs single-ended (`plugins/dcx/dcx_balanced_test.py`)
 
 Run once per physical wiring state with a different mode label; `--compare` puts the earlier run
 beside this one in the report.
 
 ```bash
-python measurements/dcx_balanced_test.py balanced     --dcx-port COM2 --upl-port COM7
-python measurements/dcx_balanced_test.py single_ended --dcx-port COM2 --upl-port COM7     --compare results/dcx_balanced_test/balanced_<timestamp>
+python plugins/dcx/dcx_balanced_test.py balanced     --dcx-port COM2 --upl-port COM7
+python plugins/dcx/dcx_balanced_test.py single_ended --dcx-port COM2 --upl-port COM7     --compare results/dcx_balanced_test/balanced_<timestamp>
 ```
 
 `dcx_balanced_test.py` warns if a run's level is near the noise floor with THD+N near 0 dB. That

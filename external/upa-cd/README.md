@@ -1,7 +1,7 @@
 # UPA‑CD Audio Test Disc
 
 Put the **R&S Audio Test Disc UPA‑CD (852.8400.02)** here as a zip (git-ignored, ~810 MB). Keep it
-zipped: `measurements/upacd_test.py` reads tracks straight out of it and **uses the first `*.zip`
+zipped: `plugins/upacd/upacd_test.py` reads tracks straight out of it and **uses the first `*.zip`
 in this folder by default** (`--zip` overrides).
 
 Expected layout inside the zip:

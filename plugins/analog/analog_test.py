@@ -6,7 +6,7 @@ pre, buffer...) with the UPL: analog generator in, analog analyzer out.
   UPL generator (XLR BAL, or BNC UNBAL with --unbal)  ->  DUT input (L, R)
   DUT output (L, R)                                   ->  UPL analyzer inputs 1, 2
 
-The DAC suite's sibling (measurements/dac_test.py): same rig, report and conventions,
+The DAC suite's sibling (plugins/dac/dac_test.py): same rig, report and conventions,
 but every level is in volts at the DUT's *input* (the generator's EMF) instead of
 dBFS, and the tests are the ones that matter for an analog stage: gain, bandwidth,
 noise referred to the input, clipping, and input/output impedance.
@@ -59,17 +59,17 @@ Tests (subcommands), in the order worth running them:
              then asks you to feed BNC UNBAL into XLR pins 2+3 joined
 
 Usage:
-  python measurements/analog_test.py --dry-run all                 # offline, prints SCPI
-  python measurements/analog_test.py --port COM2 check
-  python measurements/analog_test.py --port COM2 --vin 0.5 --label mypre all
-  python measurements/analog_test.py --port COM2 --vin 0.5 --set-level --target 2 all
-  python measurements/analog_test.py --port COM2 --vin 0.005 --vmax 0.2 fr --riaa   # MM phono
-  python measurements/analog_test.py --port COM2 --unbal --vin 0.5 all             # RCA inputs
+  python plugins/analog/analog_test.py --dry-run all                 # offline, prints SCPI
+  python plugins/analog/analog_test.py --port COM2 check
+  python plugins/analog/analog_test.py --port COM2 --vin 0.5 --label mypre all
+  python plugins/analog/analog_test.py --port COM2 --vin 0.5 --set-level --target 2 all
+  python plugins/analog/analog_test.py --port COM2 --vin 0.005 --vmax 0.2 fr --riaa   # MM phono
+  python plugins/analog/analog_test.py --port COM2 --unbal --vin 0.5 all             # RCA inputs
   # Behringer DCX2496, one output patched: gen -> input A, output 1 -> analyzer CH1
-  python measurements/analog_test.py --port COM7 --vin 1 --dut dcx --dut-port COM2 all
-  python measurements/analog_test.py --port COM7 --vin 1 --dut dcx xover \
+  python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx --dut-port COM2 all
+  python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx xover \
       --types but12,but24,bes24,lr24,but48 --freqs 500
-  python measurements/analog_test.py --port COM7 --vin 1 --dut dcx --dut-asis fr  # as set up
+  python plugins/analog/analog_test.py --port COM7 --vin 1 --dut dcx --dut-asis fr  # as set up
 
 --mono: a one-channel DUT (or only one output patched): only analyzer CH1 is reported
 (CH2 is still measured, so the UPL setup stays identical, but shown as n/a); xtalk skipped.
@@ -102,10 +102,9 @@ import sys
 import threading
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import dac_test as dac  # noqa: E402  (the rig, the parsing and the report helpers)
-from dac_test import db, fmt, parse, ratio_db, geomspace, Log, _f, _dbv, _groups, _lr, L_COL, R_COL  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import rig as rig_mod  # noqa: E402
+from rig import db, fmt, parse, ratio_db, geomspace, Log, _f, _dbv, _groups, _lr, L_COL, R_COL  # noqa: E402
 from upl_capture import connect, DryRunUPL, preserve_state, go_local  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
 import preflight  # noqa: E402
@@ -260,8 +259,8 @@ class AnalogSource:
             self.rig.setc(f"OUTP:IMP {self.rig.args.zgen}", quiet=True)
 
 
-class AnalogRig(dac.Rig):
-    """dac_test's Rig (error-checked writes, function switching, native sweep,
+class AnalogRig(rig_mod.Rig):
+    """rig.py's Rig (error-checked writes, function switching, native sweep,
     selective RMS, FFT paging) with the analog generator as its source. Every
     `level` argument the inherited methods pass on is volts, not dBFS."""
 
@@ -295,7 +294,7 @@ class AnalogRig(dac.Rig):
 
     def unlatch(self):
         """A clipping tone's THD+N can latch the A22 notch gain low (floor ~-110 ->
-        ~-103 dB; see dac_test.Rig.unlatch). A native 31-point RMS sweep resets it.
+        ~-103 dB; see Rig.unlatch in rig.py). A native 31-point RMS sweep resets it.
         Run after the clipping sweep, so later THD+N readings are honest."""
         self.func("RMS")
         self.sweep(geomspace(20.0, 20000.0, 31), min(self.args.vin, 0.1))
@@ -445,7 +444,7 @@ def t_setlevel(rig, a, ctx):
             off = db(math.sqrt(v1 * v2), target)
             line += f"   {off:+.2f} dB vs target -> " + (
                 "OK" if abs(off) <= 0.1 else "turn DOWN" if off > 0 else "turn UP")
-        if worst is not None and best is not None and worst > best + dac.CLIP_JUMP_DB:
+        if worst is not None and best is not None and worst > best + rig_mod.CLIP_JUMP_DB:
             line += "   <- CLIPPING? back off"
         print(line, flush=True)
         last = (v1, v2, t1, t2)
@@ -518,7 +517,7 @@ def t_check(rig, a, ctx):
     return [row]
 
 
-A100_SEL_MIN = dac.A100_SEL_MIN
+A100_SEL_MIN = rig_mod.A100_SEL_MIN
 
 
 def t_fr(rig, a, ctx):
@@ -746,7 +745,7 @@ def t_noise(rig, a, ctx):
         res_hz = freqs[1] - freqs[0]
         lines = []
         for m in (50, 60, 100, 120, 150, 180, 250, 300):
-            v = dac.peak_near(freqs, y, m, max(2 * res_hz, 2.0))
+            v = rig_mod.peak_near(freqs, y, m, max(2 * res_hz, 2.0))
             lines.append(f"{m} Hz {fmt(v * 1e6 if v else None, '%.2f')} uV")
             rows.append((f"hum_{m}Hz", "CH1", v, None, None, None))
         top = sorted(((v, f) for f, v in zip(freqs, y) if 20 <= f <= 20000), reverse=True)[:1]
@@ -762,7 +761,7 @@ def t_fft(rig, a, ctx):
     rig.tone(F_REF, a.vin)
     rig.settle()
     freqs, y = rig.run_fft(avg=a.fft_avg)
-    dac.analyze_spectrum(freqs, y, F_REF, 1e12, rig.log, f"FFT {a.analyzer}, {a.vin:g} V in")
+    rig_mod.analyze_spectrum(freqs, y, F_REF, 1e12, rig.log, f"FFT {a.analyzer}, {a.vin:g} V in")
     return [(a.analyzer, round(f, 3), v) for f, v in zip(freqs, y)]
 
 
@@ -1487,7 +1486,7 @@ def main():
         p.error(f"--vin {a.vin} is above --vmax {a.vmax}")
     if a.vmax > 20:
         p.error("--vmax: the UPL generator's limit is 20 V")
-    a.spec = dac.load_spec(a.dut_spec) if a.dut_spec else None
+    a.spec = rig_mod.load_spec(a.dut_spec) if a.dut_spec else None
 
     if a.dry_run:
         u = DryRunUPL(echo=False)

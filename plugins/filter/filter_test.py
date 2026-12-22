@@ -13,7 +13,7 @@ A-weighting filter, and with a user 1-5 kHz bandpass. The FFT honours up to 3
 analyzer filters (Vol.1, FFT column of the filter table).
 
 Usage:
-  python measurements/filter_test.py --port COM2 [--label NAME]
+  python plugins/filter/filter_test.py --port COM2 [--label NAME]
 Output: results/filter_test/<label>_<timestamp>/ -- report.html (table + graphs),
 thdn.csv, fft.csv (freq, one column per filter case), summary.txt.
 Sends *RST first; leaves filters off, generator back on sine, 0 V.
@@ -22,7 +22,7 @@ import argparse
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 from upl_capture import connect, read_fft  # noqa: E402
 from report import Run, add_output_args, is_na  # noqa: E402
 import math  # noqa: E402

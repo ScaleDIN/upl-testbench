@@ -9,7 +9,7 @@ analyzes the analog output.
 
 One folder per format, e.g.  testsignals/44k1_16/, 48k_24/, 96k_24/, 192k_24/.
 Every WAV gets a JSON sidecar with its exact content (tones, levels, segment
-times), which measurements/upacd_test.py reads via --wav.
+times), which plugins/upacd/upacd_test.py reads via --wav.
 
 THE SET (per format)
     01..04  1 kHz steady at -1 / -3 / -20 / -60 dBFS   level, max output, THD+N,

@@ -54,5 +54,5 @@ def _run(ap, timeout):
     return spec
 
 
-if __name__ == "__main__":  # quick manual check: python webui/introspect.py measurements/dac_test.py
+if __name__ == "__main__":  # quick manual check: python webui/introspect.py plugins/dac/dac_test.py
     print(json.dumps(spec_for(sys.argv[1]), indent=2))

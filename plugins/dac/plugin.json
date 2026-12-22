@@ -1,0 +1,18 @@
+{
+  "key": "dac",
+  "title": "DAC tests",
+  "about": "Digital in, analog out: USB, S/PDIF and AES DACs.",
+  "version": "1.0",
+  "api": 1,
+  "order": 10,
+  "tests": [
+    {
+      "script": "dac_test.py",
+      "title": "DAC test (B29 / USB)"
+    },
+    {
+      "script": "dac_oneshot.py",
+      "title": "DAC one-shot (guided)"
+    }
+  ]
+}

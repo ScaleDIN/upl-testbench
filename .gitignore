@@ -28,6 +28,9 @@ __pycache__/
 /webui/setups.json
 /webui_server.log
 
+# plugins replaced by an update, and one being installed
+/plugins/.*/
+
 # third-party manuals, app notes, test disc, option data, DUT docs -- see external/README.md.
 # Only the placeholder READMEs are tracked.
 /external/**

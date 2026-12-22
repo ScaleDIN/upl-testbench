@@ -1,0 +1,14 @@
+{
+  "key": "analog",
+  "title": "Analog and DCX2496 tests",
+  "about": "Preamps, line and phono stages, and the Behringer DCX2496.",
+  "version": "1.0",
+  "api": 1,
+  "order": 20,
+  "tests": [
+    {
+      "script": "analog_test.py",
+      "title": "Analog DUT test"
+    }
+  ]
+}

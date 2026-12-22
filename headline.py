@@ -2,8 +2,8 @@
 headline.py - a run's result in one line, for the results index and the web UI's run history.
 
 Read from the CSV files in the run's folder, so it works for old runs as well as new ones and for
-runs that stopped half-way: it reports whatever was measured. Covers dac_test.py, analog_test.py,
-adc_test.py and the old M51 spectra; other scripts set rep.headline themselves.
+runs that stopped half-way: it reports whatever was measured. Each kind of test puts its own line
+together (HEADLINE in its plugin.py) from the pieces here; other scripts set rep.headline themselves.
 
 Every figure is the worse channel. Where sample rates differ, a range from best to worst is given.
 """
@@ -11,6 +11,8 @@ import csv
 import json
 import math
 import os
+
+import plugin_host
 
 MAX_PARTS = 6
 UPL_FLOOR = -102.0          # dB THD+N: from here down it is mostly the UPL's own residual
@@ -127,99 +129,6 @@ def _common(d):
     out.append("crosstalk %s" % _span(v, " dB") if v else "")
     z = _worst(_rows(d, "zout.csv"), ("Zout_ohm",))
     out.append("output %.0f ohm" % z[-1] if z else "")
-    return out
-
-
-def _dac(d):
-    check, thdn = _rows(d, "check.csv"), _rows(d, "thdn.csv")
-    bad = [_khz(r["fs"]) for r in check if r.get("locked") == "False"]
-    out = ["NO LOCK at " + ", ".join(bad)] if bad else []
-    v = _worst([r for r in check if r.get("locked") == "True"], ("fullscale_L_V", "fullscale_R_V"))
-    if v:
-        out.append((_volts(v[-1]) if v[-1] < 1.05 * v[0] else _volts(v[0]) + " to " + _volts(v[-1]))
-                   + " at 0 dBFS")
-    lev = [r for r in thdn if r.get("analyzer") == "A22" and r.get("sweep") == "level"
-           and r.get("func") == "THDN" and _n(r.get("x")) == -1.0]
-    out.append(_thdn(_worst(lev), " at -1 dBFS"))
-    v = _worst([r for r in thdn if r.get("sweep") == "dynrange"], pick=min)
-    out.append("dynamic range " + _span(v, " dB A", higher_is_better=True) if v else "")
-    out += _common(d)
-    lin = _rows(d, "linearity.csv")
-    good = None
-    for r in lin:
-        e = [abs(x) for x in (_n(r.get("L_err_dB")), _n(r.get("R_err_dB"))) if x is not None]
-        if not e or max(e) > 0.1:
-            break
-        good = _n(r.get("set_dBFS"))
-    out.append("linear within 0.1 dB to %.0f dBFS" % good if good is not None and good < 0 else "")
-    return out
-
-
-def _clip_v(rows):
-    """Input level where THD+N first rises through 1 % (-40 dB) on either channel, or None."""
-    hits = []
-    for ch in ("L", "R"):
-        pts = [(_n(r["x"]), _n(r.get(ch))) for r in rows]
-        pts = [p for p in pts if None not in p and p[0] > 0]
-        if not pts:
-            continue
-        at = min(range(len(pts)), key=lambda i: pts[i][1])       # below the best point it's noise
-        for (x0, y0), (x1, y1) in zip(pts[at:], pts[at + 1:]):
-            if y0 <= -40 < y1:
-                hits.append(x0 * (x1 / x0) ** ((-40 - y0) / (y1 - y0)))
-                break
-    return min(hits) if hits else None
-
-
-def _analog(d):
-    out = []
-    for r in _rows(d, "check.csv"):
-        if r.get("signal") == "False":
-            out.append("NO SIGNAL")
-        g = [v for v in (_n(r.get("gain_L_dB")), _n(r.get("gain_R_dB"))) if v is not None]
-        out.append("gain %+.1f dB" % g[0] if g else "")
-        if "INVERTED" in (r.get("polarity_L"), r.get("polarity_R")):
-            out.append("polarity inverted")
-    level = [r for r in _rows(d, "thdn.csv") if r.get("sweep") == "level" and r.get("func") == "THDN"]
-    best = [min(v) for v in ([x for x in (_n(r.get(c)) for r in level) if x is not None] for c in "LR") if v]
-    if best:
-        out.append(_thdn([max(best)], " at best"))
-    clip = _clip_v(level)
-    out.append("clips at %s in" % _volts(clip) if clip else "")
-    sn = [v for r in _rows(d, "noise.csv") if r.get("weighting") == "A" for v in [_n(r.get("SN_dB"))]
-          if v is not None]
-    out.append("S/N %.0f dB A" % min(sn) if sn else "")
-    return out + _common(d)
-
-
-def _adc(d):
-    try:
-        names = sorted(os.listdir(d))
-    except OSError:
-        return []
-
-    def every(prefix):
-        rows = []
-        for n in names:
-            fs = n[len(prefix):-4]
-            if n.startswith(prefix) and n.endswith(".csv") and fs.isdigit():
-                rows += [dict(r, fs=fs) for r in _rows(d, n)]
-        return rows
-    out = []
-    v = _worst(every("check_"), ("level_dBFS",))
-    out.append("records at " + _span(v, " dBFS", "%.1f", 0.2) if v else "")
-    # THD+N at the frequency nearest 1 kHz, per rate
-    near = {}
-    for r in every("thdn_"):
-        f = _n(r.get("freq_Hz"))
-        if f and (r["fs"] not in near or abs(f - 1000) < abs(_n(near[r["fs"]]["freq_Hz"]) - 1000)):
-            near[r["fs"]] = r
-    out.append(_thdn(_worst(near.values(), ("ch1_thdn_dB", "ch2_thdn_dB")), " at 1 kHz"))
-    v = _worst(every("noise_"), ("noise_dBFS",))
-    out.append("noise " + _span(v, " dBFS") if v else "")
-    devs = [x for r in every("fr_") if 19.9 <= (_n(r.get("freq_Hz")) or 0) <= 20100
-            for x in (_n(r.get("ch1_dB")), _n(r.get("ch2_dB"))) if x is not None]
-    out.append("response %+.1f/%+.1f dB" % (max(devs + [0]), min(devs + [0])) if devs else "")
     return out
 
 
@@ -440,17 +349,23 @@ def _signal(d, parts):
     return out
 
 
-KINDS = {"dac": lambda d: _signal(d, _dac(d)), "analog": lambda d: _signal(d, _analog(d)), "adc": _adc,
-         "m51_jitter_fft": _fft}
+# what a plugin's plugin.py builds its line from
+read_csv, number, worst, span, khz, volts = _rows, _n, _worst, _span, _khz, _volts
+thdn_text, common, signal = _thdn, _common, _signal
+
+
+def _kinds():
+    return dict(plugin_host.merged("HEADLINE") or {}, m51_jitter_fft=_fft)
 
 
 def from_dir(test, d, command=""):
     """One line about the run in folder d, or "" if there is nothing to say."""
-    if test not in KINDS:
+    kinds = _kinds()
+    if test not in kinds:
         return ""
     if "--dry-run" in command.split():
         return "Dry run: nothing was measured"
-    return "; ".join([p for p in KINDS[test](d) if p][:MAX_PARTS])
+    return "; ".join([p for p in kinds[test](d) if p][:MAX_PARTS])
 
 
 def of_run(run, d):
@@ -460,8 +375,8 @@ def of_run(run, d):
     cmd = next((str(v) for k, v in run.get("meta") or [] if k == "Command"), "")
     try:
         return from_dir(run.get("test"), d, cmd)
-    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
-        return ""                                  # an odd old file must not hide the run
+    except Exception:
+        return ""                                  # an odd old file or plugin must not hide the run
 
 
 if __name__ == "__main__":                          # list them all: python headline.py

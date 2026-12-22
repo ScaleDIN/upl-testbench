@@ -1,0 +1,14 @@
+{
+  "key": "upacd",
+  "title": "UPA-CD disc tests",
+  "about": "R&S's test disc, or generated test files, played into any device.",
+  "version": "1.0",
+  "api": 1,
+  "order": 50,
+  "tests": [
+    {
+      "script": "upacd_test.py",
+      "title": "UPA-CD disc tests"
+    }
+  ]
+}

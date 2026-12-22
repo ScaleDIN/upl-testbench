@@ -2,7 +2,7 @@
 
 What the project adds for the NAD M51: remote control of its source and volume over RS‑232, so
 the general DAC suite can log and set them. The measurements themselves are the general
-[`dac_test.py`](README.md#dac-characterization-measurementsdac_testpy) suite: the M51 needs nothing
+[`dac_test.py`](README.md#dac-characterization-pluginsdacdac_testpy) suite: the M51 needs nothing
 M51-specific to be measured.
 
 ## Control library (`nad_m51.py`)
@@ -35,13 +35,13 @@ python nad_m51.py --help                     # every subcommand
   when something downstream does the level control.
 
 ```bash
-python measurements/dac_test.py --port COM7 --source pc --device N --fs 44100,96000,192000 \
+python plugins/dac/dac_test.py --port COM7 --source pc --device N --fs 44100,96000,192000 \
     --settle 0.6 --label m51 all                                  # fixed-output mode
-python measurements/dac_test.py --port COM7 --source pc --device N --fs 96000 \
+python plugins/dac/dac_test.py --port COM7 --source pc --device N --fs 96000 \
     --dut m51 --volume 0 --label m51_0dB all                       # variable, run at 0 dB
-python measurements/dac_test.py --port COM7 --source pc --device N --fs 48000 \
+python plugins/dac/dac_test.py --port COM7 --source pc --device N --fs 48000 \
     --dut m51 volsweep --volumes -20,-10,-6,-3,0,3,6,10
-python measurements/dac_test.py --port COM7 --fs 44100,48000,88200,96000 --label m51_optical all
+python plugins/dac/dac_test.py --port COM7 --fs 44100,48000,88200,96000 --label m51_optical all
 ```
 
 **Status:** the full suite has run live over optical (`--source upl`, 2026‑09‑24/25, results in

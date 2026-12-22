@@ -5,7 +5,7 @@
 .layout{display:flex;gap:14px;align-items:flex-start}
 .side{flex:0 0 250px;position:sticky;top:12px}
 .work{flex:1;min-width:0}
-@media (max-width:820px){.layout{flex-direction:column}.side{position:static;flex:none;width:100%}}
+@media (max-width:820px){.layout{flex-direction:column}.side{position:static;flex:none;width:100%}.work{width:100%}}
 
 /* test catalogue */
 #tests .grp{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 3px}
@@ -122,3 +122,14 @@
 .wz .step .sh b{flex:1}
 .wz .step .sp2{display:grid;grid-template-columns:minmax(0,10em) 1fr;gap:8px;margin-top:6px}
 .wz pre.gen{max-height:40vh;overflow:auto}
+
+/* version and updates */
+#updcard{margin-top:14px}
+#updcard .bar{margin:0;gap:12px}
+#updcard a,#sub a,#d-plugins a{color:var(--acc)}
+#updautol{display:inline-flex;align-items:center;gap:6px;margin:0}
+#updcard .msg{min-height:1.4em}
+#d-plugins{margin-top:14px}
+#d-plugins .msg{min-height:1.4em}
+:is(#updcard,#d-plugins) .msg.warn{color:var(--warn)}:is(#updcard,#d-plugins) .msg.ok{color:var(--ok)}:is(#updcard,#d-plugins) .msg.bad{color:var(--bad)}
+#updnotes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto}

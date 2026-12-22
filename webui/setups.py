@@ -12,6 +12,8 @@ import os
 import re
 import threading
 
+import plugin_host
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, "setups.json")
 NOT_STORED = {"port", "upl_port", "outdir"}
@@ -27,6 +29,8 @@ def load():
         return []
     if not isinstance(d, list):
         raise ValueError("setups.json is not a list")
+    for r in d:
+        r["test"] = plugin_host.current_id(r.get("test"))
     return d
 
 
@@ -98,7 +102,7 @@ def from_run(run, specs):
     words = [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', cmd)]
     if not words:
         return None
-    script = words.pop(0).replace("\\", "/")
+    script = plugin_host.current_id(words.pop(0))
     test = next((t for t in specs if t == script or t.endswith("/" + script)
                  or script.endswith("/" + t)), None)
     if not test:

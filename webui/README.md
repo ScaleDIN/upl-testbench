@@ -66,6 +66,23 @@ generates the digital stream itself.
   recorded only a number opens in the form so you can pick the device.
 - Long forms show the usual options; the rest are under **Advanced**.
 
+## Plugins
+
+Each kind of test is a plugin in `../plugins/`. **Plugins**, near the bottom of the page, shows the installed ones.
+**Look on GitHub** lists those in this project's repository, with **Install** beside the ones you don't have; nothing
+is installed until you press it, and not while a test is running. See [`plugins/README.md`](../plugins/README.md).
+
+## Updates
+
+At the bottom of the page: this copy's version, **Check for updates**, and **Check once a day** (off until you tick
+it). It compares `VERSION` with the latest release on GitHub. When there's a newer one, the line under the page title
+says so and links to what changed and how to update. It never downloads or installs anything, and sends nothing about
+the PC, the UPL or your results. The daily check stays quiet when the PC is offline.
+
+**Releasing a version** (maintainer): raise the number in `VERSION`, commit and push, then make a GitHub release with
+the same number as its tag (`v1.1`) and what changed as its description. People are told only about releases, not
+about every push.
+
 ## Before a long test, and afterwards
 
 - **Pre-flight check.** `all` and `thdn` (DAC, analog and ADC tests) first measure level, frequency, DC
@@ -111,11 +128,12 @@ No API key, and nothing is sent anywhere: you copy a prompt into any AI and past
 
 ## Adding a test
 
-Two ways, both producing an ordinary `measurements/<name>.py`:
+Two ways, both producing an ordinary `measurements/<name>.py` (for one with its own tiles, one-line result and
+version, write a [plugin](../plugins/README.md)):
 
 1. **Drop a script in.** Any `measurements/*.py` that uses `report.add_output_args` appears under
    **Custom tests** automatically (the server reads its `argparse` to build the form). Nothing here
-   needs editing. To give it a nicer title/group, add a line to `CATALOG` in `server.py`.
+   needs editing.
 2. **The wizard** (**+ New test**):
    - **Blocks** — arrange building blocks (reset, loopback, set tone, sweep, measure, raw SCPI, …),
      reorder by dragging, then **Save & use**. It writes a real, readable script on
@@ -129,6 +147,9 @@ Two ways, both producing an ordinary `measurements/<name>.py`:
 - `server.py` — a small `http.server`: lists tests, runs the chosen one as a subprocess, streams
   stdout over Server-Sent Events, serves `results/` read-only, saves the connection. Refuses requests
   that don't come from this page, since it runs scripts.
+- `../plugin_host.py` — finds the plugins and what each adds to the page and reports.
+- `plugin_store.py` — the plugin list from GitHub, and installing one.
+- `updates.py` — the version check, and every request to GitHub.
 - `setups.py` — saved setups, finding an audio device by name, and reading a past run's command.
 - `../compare.py` — compares two runs from their CSV files.
 - `../headline.py` — a run's one-line result, read from its CSV files.

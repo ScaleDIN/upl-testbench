@@ -1,6 +1,6 @@
 """Enumerate control ports and audio outputs, in a subprocess so a missing optional dependency
-(pyvisa, sounddevice) or a flaky driver can't take the server down. Reuses dac_oneshot's own
-helpers, so the UI lists exactly what that script would use.
+(pyvisa, sounddevice) or a flaky driver can't take the server down. The lists
+themselves come from pc_devices.py, which dac_oneshot.py uses too.
 
     python webui/_devices_boot.py ports            -> {"serial":[[name,desc]...],"gpib":[...]}
     python webui/_devices_boot.py audio            -> {"outputs":[[index,name,rate]...]}
@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "measurements"))
+sys.path.insert(0, ROOT)
 MARK_A, MARK_B = "<<<UPLDEV>>>", "<<<ENDUPLDEV>>>"
 
 
@@ -21,7 +21,7 @@ def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "ports"
     out = {}
     try:
-        import dac_oneshot as d
+        import pc_devices as d
     except Exception as e:
         out = {"error": str(e)}
         return _emit(out)

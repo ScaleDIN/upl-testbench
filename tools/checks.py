@@ -27,14 +27,16 @@ PLAIN = [
     ("compile", ["-m", "compileall", "-q", "-f", "-x", r"[\\/](external|results|\.git)[\\/]", "."], (0,)),
     ("SCPI sequences", ["upl_capture.py", "seqcheck"], (0,)),
     ("analyzer maths", ["audio_tests.py", "selftest"], (0,)),
+    ("update check", ["tools/test_updates.py"], (0,)),
+    ("plugins", ["tools/test_plugins.py"], (0,)),
     ("web UI forms", ["-c", CATALOGUE], (0,)),
 ]
 DRY = [
-    ("DAC, UPL source", ["measurements/dac_test.py", "--dry-run", "all", "--with-impulse"], (0,)),
-    ("DAC, PC source", ["measurements/dac_test.py", "--dry-run", "--source", "pc", "all"], (0,)),
-    ("analog", ["measurements/analog_test.py", "--dry-run", "all"], (0,)),
-    ("DCX2496", ["measurements/analog_test.py", "--dry-run", "--dut", "dcx", "all"], (0,)),
-    ("ADC", ["measurements/adc_test.py", "--dry-run", "all"], (0,)),
+    ("DAC, UPL source", ["plugins/dac/dac_test.py", "--dry-run", "all", "--with-impulse"], (0,)),
+    ("DAC, PC source", ["plugins/dac/dac_test.py", "--dry-run", "--source", "pc", "all"], (0,)),
+    ("analog", ["plugins/analog/analog_test.py", "--dry-run", "all"], (0,)),
+    ("DCX2496", ["plugins/analog/analog_test.py", "--dry-run", "--dut", "dcx", "all"], (0,)),
+    ("ADC", ["plugins/adc/adc_test.py", "--dry-run", "all"], (0,)),
     # the made-up readings are out of tolerance, which this script reports with exit code 1
     ("UPL selftest", ["upl_selftest.py", "--dry-run"], (1,)),
 ]

@@ -19,6 +19,12 @@ Routes
   GET  /api/run/stream        Server-Sent Events: live stdout, then a 'done' event
   POST /api/run/stop          ask the run to stop after its current reading; {force: true} kills it
   POST /api/compare           {a, b}: two runs' hrefs -> their comparison report's href
+  GET  /api/updates           this version, and the newest one known from the last check (no network)
+  POST /api/updates/check     ask GitHub now; {auto: true}: only if the daily check is on and due
+  POST /api/updates/auto      {on}: turn the daily check on or off
+  GET  /api/plugins           the installed plugins (no network)
+  POST /api/plugins/list      the plugins on GitHub, each new, newer, installed or not usable here
+  POST /api/plugins/install   {key, version}: fetch that one; 409 while a test is running
   POST /api/run/input         {text}: a line for a script that is waiting for Enter
   POST /api/ai/plan_prompt    {want} -> a prompt for any AI, asking for a test plan as JSON
   POST /api/ai/plan_check     {text} -> the AI's reply checked against the real scripts
@@ -55,6 +61,9 @@ import devices  # noqa: E402
 import guided  # noqa: E402
 import ai  # noqa: E402
 import setups  # noqa: E402
+import updates  # noqa: E402
+import plugin_store  # noqa: E402
+import plugin_host  # noqa: E402
 import headline  # noqa: E402
 import compare  # noqa: E402
 import preflight  # noqa: E402
@@ -66,17 +75,10 @@ except Exception:
 
 
 # --------------------------------------------------------------------------- the test catalogue
-# Which scripts to show, their display title and group. Anything under measurements/ that isn't
-# listed is still picked up (group "Measurements"); add_output_args is the marker of a real test.
+# The tests come from plugins/ (plugin_host.py). These are the project's own tools. Your own single-file
+# tests go in measurements/ and are picked up there; add_output_args is the marker of a real test.
 CATALOG = [
     # id (relative path),                 title,                         group
-    ("measurements/dac_test.py",          "DAC test (B29 / USB)",        "Measurements"),
-    ("measurements/adc_test.py",          "ADC test (USB input)",        "Measurements"),
-    ("measurements/analog_test.py",       "Analog DUT test",             "Measurements"),
-    ("measurements/filter_test.py",       "Filter / bandwidth",          "Measurements"),
-    ("measurements/upacd_test.py",        "UPA-CD disc tests",           "Measurements"),
-    ("measurements/dcx_balanced_test.py", "DCX balanced vs single",      "Measurements"),
-    ("measurements/dac_oneshot.py",       "DAC one-shot (guided)",       "Measurements"),
     ("upl_selftest.py",                   "UPL factory selftest",        "Instrument"),
     ("upl_capture.py",                    "Capture / SCPI",              "Instrument"),
     ("tools/upl_backup.py",               "Disk / calibration backup",   "Instrument"),
@@ -90,24 +92,15 @@ CATALOG = [
 GROUP_ORDER = ["Measurements", "Instrument", "DUT control", "Soundcard", "Tools", "Custom tests"]
 
 
-def test_id(path):
-    return path.replace("\\", "/")
-
-
 def _discover():
-    """Any measurements/*.py NOT in CATALOG that looks like a test (uses add_output_args) -> a
-    'Custom tests' entry. This is how a wizard-written or hand-dropped script appears with no edit
-    to this file."""
-    listed = {test_id(p) for p, _t, _g in CATALOG}
+    """Any measurements/*.py that looks like a test (uses add_output_args) -> a 'Custom tests' entry.
+    This is how a wizard-written or hand-dropped script appears with no edit to this file."""
     out = []
     d = os.path.join(ROOT, "measurements")
     if not os.path.isdir(d):
         return out
     for fn in sorted(os.listdir(d)):
         if not fn.endswith(".py") or fn.startswith("_"):
-            continue
-        rid = "measurements/" + fn
-        if rid in listed:
             continue
         try:
             with open(os.path.join(d, fn), encoding="utf-8") as f:
@@ -116,19 +109,26 @@ def _discover():
             continue
         if "add_output_args" not in head:
             continue
-        out.append((rid, fn[:-3], "Custom tests"))
+        out.append(("measurements/" + fn, fn[:-3], "Custom tests"))
     return out
 
 
 def catalogue():
-    """[{id, title, group, spec}] in CATALOG order, then discovered custom tests."""
-    out = []
-    for path, title, group in list(CATALOG) + _discover():
+    """[{id, title, group, spec}]: the plugins' tests, then CATALOG, then your own tests."""
+    out, rows = [], []
+    for p in plugin_host.found():
+        rows += [(t["id"], t["title"], t["group"]) for t in p["tests"]]
+        if p["error"]:
+            out.append({"id": "plugins/" + p["key"], "title": "Plugin " + p["title"], "group": "Measurements",
+                        "spec": {"ok": False, "error": p["error"]}})
+    for path, title, group in rows + CATALOG + _discover():
         ap = os.path.join(ROOT, path)
         if not os.path.isfile(ap):
+            if path.startswith("plugins/"):
+                out.append({"id": path, "title": title, "group": group,
+                            "spec": {"ok": False, "error": "its script is missing"}})
             continue
-        out.append({"id": test_id(path), "title": title, "group": group,
-                    "spec": introspect.spec_for(ap)})
+        out.append({"id": path, "title": title, "group": group, "spec": introspect.spec_for(ap)})
     return out
 
 
@@ -570,9 +570,13 @@ class Handler(BaseHTTPRequestHandler):
                 rows, err = setups.load(), ""
             except ValueError:
                 rows, err = [], "webui/setups.json is damaged, so your setups can't be shown"
-            self._send(200, {"tiles": guided.TILES, "setups": rows, "error": err}); return
+            self._send(200, {"tiles": guided.tiles(), "setups": rows, "error": err}); return
         if path == "/api/conn":
             self._send(200, load_state()); return
+        if path == "/api/updates":
+            self._send(200, updates.status(load_state().get("updates") or {})); return
+        if path == "/api/plugins":
+            self._send(200, {"plugins": plugin_store.installed()}); return
         if path == "/api/ports":
             self._ports(); return
         if path == "/api/audio":
@@ -607,6 +611,24 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/run/input":
             ok = RUNNER.send(str(self._body().get("text", "")))
             self._send(200 if ok else 409, {"ok": ok}); return
+        if path == "/api/updates/check":
+            saved = load_state().get("updates") or {}
+            if self._body().get("auto") and not updates.due(saved):
+                self._send(200, updates.status(saved)); return
+            keep, said = updates.check(saved)
+            save_state({"updates": keep})
+            self._send(200, said); return
+        if path == "/api/updates/auto":
+            saved = dict(load_state().get("updates") or {}, auto=self._body().get("on") is True)
+            save_state({"updates": saved})
+            self._send(200, updates.status(saved)); return
+        if path == "/api/plugins/list":
+            self._send(200, plugin_store.available()); return
+        if path == "/api/plugins/install":
+            if RUNNER.busy():
+                self._send(409, {"ok": False, "error": "wait until the test has finished"}); return
+            body = self._body()
+            self._send(200, plugin_store.install(str(body.get("key")), str(body.get("version")))); return
         if path == "/api/compare":
             body = self._body()
             self._send(200, compare_runs(body.get("a", ""), body.get("b", ""))); return
@@ -767,7 +789,9 @@ def main():
     PAGE = page.Page()
     LOCAL_ONLY = a.host in ("127.0.0.1", "localhost", "::1")
     if wizard_mod:
-        wizard_mod.PROTECTED = {os.path.basename(p)[:-3].lower() for p, _t, _g in CATALOG}
+        wizard_mod.PROTECTED = {
+            os.path.basename(i)[:-3].lower() for i in
+            [p for p, _t, _g in CATALOG] + [t["id"] for p in plugin_host.found() for t in p["tests"]]}
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     url = "http://%s:%d/" % ("localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host, a.port)
     print("UPL web UI on", url, "  (Ctrl-C to stop)")

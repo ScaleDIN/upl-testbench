@@ -54,17 +54,17 @@ NOT YET RUN AGAINST HARDWARE. Use --dry-run to exercise the whole pipeline --
 segmentation included -- with no instrument and no audio device.
 
 Examples:
-    python measurements/upacd_test.py --dry-run linearity
-    python measurements/upacd_test.py devices
-    python measurements/upacd_test.py --upl-port COM7 --device N --exclusive \
+    python plugins/upacd/upacd_test.py --dry-run linearity
+    python plugins/upacd/upacd_test.py devices
+    python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive \
         --label m51_44k linearity
-    python measurements/upacd_test.py --upl-port COM7 --device N --exclusive \
+    python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive \
         --label laptop_builtin linearity
-    python measurements/upacd_test.py --upl-port COM7 --device N --exclusive \
+    python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive \
         segments --track 6 --tones 20,40,100,200,500,1000,5000,7000,10000,16000,18000,20000
-    python measurements/upacd_test.py --upl-port COM7 --device N --exclusive --label m51_96k \
+    python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive --label m51_96k \
         --wav testsignals/96k_24/11_level_staircase.wav linearity
-    python measurements/upacd_test.py --upl-port COM7 --external --label a306_file_96k \
+    python plugins/upacd/upacd_test.py --upl-port COM7 --external --label a306_file_96k \
         --wav testsignals/96k_24/10_third_octaves_-6dBFS.wav segments
 """
 
@@ -78,8 +78,7 @@ import sys
 import time
 import zipfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 from upl_capture import connect, DryRunUPL  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
@@ -102,7 +101,7 @@ WAV_PREFIX = "UPA-CD/Wav Files/"
 def default_zip():
     """The UPA-CD zip: the first *.zip in external/upa-cd/ (see its README), else the
     original download's name one level above the project folder."""
-    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     here = os.path.join(root, "external", "upa-cd")
     zips = sorted(f for f in os.listdir(here) if f.lower().endswith(".zip")) if os.path.isdir(here) else []
     if zips:

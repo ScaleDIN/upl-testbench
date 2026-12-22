@@ -5,8 +5,8 @@ runs' graphs overlaid.
     python compare.py results/dac/rog14_20260925-234128 results/dac/mystery_all_20260925-220137
 
 Give the earlier (reference) run first: every change is "second minus first". Works on any two runs of
-the same kind (dac_test, analog_test, adc_test, upl_selftest), old ones included, because it reads
-the CSV files they left. Writes results/compare/<first>__<second>/report.html; repeating a comparison
+the same kind whose plugin says how (COMPARE in plugin.py), and on the UPL selftest; old runs too,
+because it reads the CSV files they left. Writes results/compare/<first>__<second>/report.html; repeating a comparison
 overwrites it. The web UI's Compare button runs this.
 """
 import argparse
@@ -17,29 +17,32 @@ import os
 import re
 import sys
 
-from headline import _clip_v, _n, _rows, response_rows
+import plugin_host
+from headline import _n, _rows, response_rows
 from report import RESULTS, ROOT, Run, fmt, slug
 
-FILES = {"dac": ("check", "fr", "thdn", "imd", "imdlevel", "xtalk", "zout", "linearity", "fft"),
-         "analog": ("check", "fr", "thdn", "noise", "imd", "imdlevel", "xtalk", "zout", "zin", "fft"),
-         "adc": ("check_", "fr_", "thdn_", "noise_"),
-         "selftest": ("readings",)}
 IGNORE = {"--port", "--baud", "--timeout", "--label", "--outdir", "--preserve", "--state-file",
           "--stay-remote", "--no-preflight", "--dut-spec", "--dut-port", "--max-time"}
 A_COL, B_COL = "#4a3aa7", "#1baf7a"          # not blue/orange: those mean left/right in every report
 
 
+def kinds():
+    """{test: {"files", "read", "volts"}}: what can be compared (COMPARE in the plugins' plugin.py)."""
+    return dict(plugin_host.merged("COMPARE") or {}, selftest={"files": ("readings",), "read": Loaded.selftest})
+
+
 def comparable(test, d):
     """Does this run folder hold anything that can be compared?"""
-    if test not in FILES:
+    kind = kinds().get(test)
+    if not kind:
         return False
     try:
         names = os.listdir(d)
     except OSError:
         return False
-    if test == "adc":
-        return any(n.endswith(".csv") and n.startswith(FILES["adc"]) for n in names)
-    return any(f + ".csv" in names for f in FILES[test])
+    # "fr" is fr.csv; "fr_" is one file per sample rate, fr_48000.csv
+    return any(n == f + ".csv" or (f.endswith("_") and n.startswith(f) and n.endswith(".csv"))
+               for f in kind["files"] for n in names)
 
 
 # --------------------------------------------------------------------------- reading a run
@@ -53,7 +56,9 @@ class Loaded:
         self.name = self.run.get("label") or os.path.basename(self.dir)
         self.curves = {}        # (kind, fs, detail) -> [(x, left, right)]
         self.figures = {}       # (figure, fs) -> (left, right)
-        getattr(self, "_" + self.test)()
+        kind = kinds()[self.test]
+        self.volts = bool(kind.get("volts"))    # levels are the input in V, not dBFS
+        kind["read"](self)
 
     def curve(self, kind, rows, x, l, r, fs="fs", detail=lambda q: ""):
         for q in rows:
@@ -66,7 +71,11 @@ class Loaded:
         if left is not None or right is not None:
             self.figures[(name, fs)] = (left, right)
 
-    def _common(self, ref):
+    @staticmethod
+    def at(pts, x, exact=False):
+        return at(pts, x, exact)
+
+    def common(self, ref):
         d = self.dir
         fr = [q for q in response_rows(d) if q.get("pass", "1") == "1"]
         self.curve("fr", fr, "freq_Hz", "L_" + ref, "R_" + ref)
@@ -77,7 +86,7 @@ class Loaded:
                            [q for q in th if q.get("func") == func and q.get("sweep") == sweep
                             and q.get("analyzer") == "A22"], "x", "L", "R")
         self.curve("xtalk", _rows(d, "xtalk.csv"), "freq_Hz", "LtoR_dB", "RtoL_dB")
-        self.curve("imdlevel", _rows(d, "imdlevel.csv"), "level_dBFS" if self.test == "dac" else "vin_V",
+        self.curve("imdlevel", _rows(d, "imdlevel.csv"), "vin_V" if self.volts else "level_dBFS",
                    "L_dB", "R_dB", detail=lambda q: q.get("test", ""))
         seen = set()
         for q in _rows(d, "imd.csv"):
@@ -104,59 +113,7 @@ class Loaded:
             top = max(p[1] for p in pts)
             self.curves[("fft", fs, "")] = [(f, y - top, None) for f, y, _ in pts]
 
-    def _dac(self):
-        self._common("dB_re997")
-        for q in _rows(self.dir, "check.csv"):
-            if q.get("locked") == "True":
-                self.fig("Full-scale output (V)", q["fs"], _n(q.get("fullscale_L_V")), _n(q.get("fullscale_R_V")))
-        for (kind, fs, _), pts in list(self.curves.items()):
-            if kind in ("THDN_level", "THD_level"):
-                self.fig(("THD+N" if "N" in kind[:4] else "THD") + " at -1 dBFS (dB)", fs, *at(pts, -1, exact=True))
-        for q in _rows(self.dir, "thdn.csv"):
-            if q.get("sweep") == "dynrange":
-                self.fig("Dynamic range (dB A)", q["fs"], _n(q.get("L")), _n(q.get("R")))
-            elif q.get("sweep") == "idle":
-                self.fig("Idle noise, A-weighted (uV)", q["fs"],
-                         *[None if _n(q.get(c)) is None else _n(q[c]) * 1e6 for c in "LR"])
-        self.curve("linearity", _rows(self.dir, "linearity.csv"), "set_dBFS", "L_err_dB", "R_err_dB")
-
-    def _analog(self):
-        self._common("dB_re1k")
-        for q in _rows(self.dir, "check.csv"):
-            self.fig("Gain (dB)", "", _n(q.get("gain_L_dB")), _n(q.get("gain_R_dB")))
-        level = [q for q in _rows(self.dir, "thdn.csv") if q.get("sweep") == "level" and q.get("func") == "THDN"]
-        if level:
-            self.fig("Best THD+N (dB)", "", *[min((v for v in (_n(q.get(c)) for q in level) if v is not None),
-                                                  default=None) for c in "LR"])
-            self.fig("Input at 1 % THD+N (V)", "", _clip_v(level))
-        noise = {(q.get("weighting"), q.get("channel")): q for q in _rows(self.dir, "noise.csv")}
-        for col, name in (("SN_dB", "S/N (dB A)"), ("EIN_dBu", "Input noise (dBu A)")):
-            self.fig(name, "", *[_n(noise.get(("A", c), {}).get(col)) for c in "LR"])
-        zin = {q.get("channel"): q for q in _rows(self.dir, "zin.csv") if _n(q.get("freq_Hz")) == 1000}
-        self.fig("Input impedance (kohm)", "", *[None if _n(zin.get(c, {}).get("Zin_ohm")) is None
-                                                 else _n(zin[c]["Zin_ohm"]) / 1000 for c in "LR"])
-
-    def _adc(self):
-        for n in sorted(os.listdir(self.dir)):
-            m = re.fullmatch(r"(check|fr|thdn|noise)_(\d+)\.csv", n)
-            if not m:
-                continue
-            kind, fs = m.groups()
-            rows = [dict(q, fs=fs) for q in _rows(self.dir, n)]
-            if kind == "fr":
-                self.curve("fr", rows, "freq_Hz", "ch1_dB", "ch2_dB")
-                for f, lab in ((20, "20 Hz"), (20000, "20 kHz")):
-                    self.fig("Response at %s (dB re 1 kHz)" % lab, fs, *at(self.curves[("fr", fs, "")], f))
-            elif kind == "thdn":
-                self.curve("THDN_freq", rows, "freq_Hz", "ch1_thdn_dB", "ch2_thdn_dB")
-                self.fig("THD+N at 1 kHz (dB)", fs, *at(self.curves[("THDN_freq", fs, "")], 1000))
-            else:
-                col, name = (("level_dBFS", "Recorded level (dBFS)") if kind == "check"
-                             else ("noise_dBFS", "Noise (dBFS)"))
-                v = [_n(q.get(col)) for q in rows] + [None, None]
-                self.fig(name, fs, v[0], v[1])
-
-    def _selftest(self):
+    def selftest(self):
         self.readings, count = {}, {}
         for q in _rows(self.dir, "readings.csv"):
             k = (q.get("section"), q.get("set"), q.get("channel"))
@@ -185,12 +142,11 @@ def options(run):
     if not words:
         return {}
     switches = set()
-    for base in (ROOT, os.path.join(ROOT, "measurements")):
-        try:
-            with open(os.path.join(base, os.path.basename(words[0].replace("\\", "/"))), encoding="utf-8") as fp:
-                switches |= set(re.findall(r'"(--[\w-]+)",(?:\s*dest="\w+",)?\s*action="store_', fp.read()))
-        except OSError:
-            pass
+    try:
+        with open(os.path.join(ROOT, plugin_host.current_id(words[0])), encoding="utf-8") as fp:
+            switches |= set(re.findall(r'"(--[\w-]+)",(?:\s*dest="\w+",)?\s*action="store_', fp.read()))
+    except OSError:
+        pass
     out, i = {}, 1
     while i < len(words):
         w, eq, val = words[i].partition("=")
@@ -281,7 +237,7 @@ CURVES = [("fr", "Frequency response", "Frequency (Hz)", "dB re 1 kHz", True),
 
 
 def _curves(rep, a, b, na, nb):
-    volts = a.test == "analog"
+    volts = a.volts
     for kind, title, xl, yl, logx in CURVES:
         keys = [k for k in a.curves if k[0] == kind and k in b.curves]
         if keys:

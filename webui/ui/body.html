@@ -99,6 +99,29 @@
   </section>
 </div>
 
+<details class="card" id="d-plugins">
+  <summary>Plugins</summary>
+  <p class="mut">Each kind of test is a plugin. A plugin is a program that runs on this PC and controls the UPL. The list comes from this project's own GitHub page.</p>
+  <div class="bar"><button id="plbtn">Look on GitHub</button></div>
+  <div class="msg" id="plmsg" role="status"></div>
+  <div id="pllist"></div>
+</details>
+
+<!-- Last on the page, so that what appears here moves nothing else -->
+<section class="card" id="updcard">
+  <div class="bar">
+    <span id="updver">Version</span>
+    <button id="updbtn" class="hbtn" title="Asks GitHub for the newest version. Nothing is installed.">Check for updates</button>
+    <label id="updautol"><input type="checkbox" id="updauto"> Check once a day</label>
+  </div>
+  <div class="msg" id="updmsg" role="status"></div>
+  <div id="updmore" style="display:none">
+    <a id="updlink" target="_blank" rel="noopener">See it on GitHub &#x2197;</a>
+    <p id="updhow"></p>
+    <div id="updnotes"></div>
+  </div>
+</section>
+
 <!-- Guided setup: a question-led flow that runs an existing test -->
 <div id="gmodal" class="modal" style="display:none"></div>
 

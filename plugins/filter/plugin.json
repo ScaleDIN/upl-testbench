@@ -1,0 +1,14 @@
+{
+  "key": "filter",
+  "title": "Filter and bandwidth test",
+  "about": "The UPL's own user filters, measured through its internal loopback.",
+  "version": "1.0",
+  "api": 1,
+  "order": 40,
+  "tests": [
+    {
+      "script": "filter_test.py",
+      "title": "Filter / bandwidth"
+    }
+  ]
+}

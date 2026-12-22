@@ -355,7 +355,7 @@ These work on any DUT: the device is whatever sits between the signal source and
 analyzer input, and nothing here assumes a particular make. Start with these; the
 [equipment-specific guides](#equipment-specific-control) only add control of a particular unit.
 
-### DAC characterization (`measurements/dac_test.py`)
+### DAC characterization (`plugins/dac/dac_test.py`)
 
 One test suite for any DAC, whatever its digital input: something plays a bit-exact test signal
 into the DAC, and the UPL's analog analyzer measures what comes out. Every measurement and
@@ -375,8 +375,8 @@ reach it or the maximum), then runs `dac_test.py --source pc` for you (with `--a
 ASR-comparable 20 kHz bandwidth):
 
 ```bash
-python measurements/dac_oneshot.py                 # full guided run
-python measurements/dac_oneshot.py --probe-only    # just list ports / devices / supported rates
+python plugins/dac/dac_oneshot.py                 # full guided run
+python plugins/dac/dac_oneshot.py --probe-only    # just list ports / devices / supported rates
 ```
 Verified live 2026‑09‑27: the port/device/rate discovery and the WASAPI-only listing work (it
 correctly found the Apple adapter as 44.1/48 kHz only). See the ground-loop warning below before
@@ -384,12 +384,12 @@ trusting any USB-DAC number.
 
 Or drive `dac_test.py` yourself:
 ```bash
-python measurements/upacd_test.py devices
+python plugins/upacd/upacd_test.py devices
 ```
 Note the number of the DAC's **Windows WASAPI** entry, and use it as `N` below:
 ```bash
-python measurements/dac_test.py --port COM7 --source pc --device N --settle 0.6 check
-python measurements/dac_test.py --port COM7 --source pc --device N --settle 0.6 --set-level --target 2 --label mydac all
+python plugins/dac/dac_test.py --port COM7 --source pc --device N --settle 0.6 check
+python plugins/dac/dac_test.py --port COM7 --source pc --device N --settle 0.6 --set-level --target 2 --label mydac all
 ```
 - `check` must say `lock: YES`. If it doesn't, fix that first (cable, input, sample rate).
 - `--set-level --target 2` walks you through setting the DAC's volume for 2 V at full scale, then
@@ -414,7 +414,7 @@ asked for 88.2/96 kHz.
 **The PC source (`--source pc`)** synthesizes each tone on this PC and plays it as exact integer
 samples with dither off, so it reaches the DAC bit-exact. For that to hold:
 - **Windows only**: it uses WASAPI exclusive mode, so Windows neither resamples nor mixes. Find
-  N with `python measurements/upacd_test.py devices` and pick an entry marked
+  N with `python plugins/upacd/upacd_test.py devices` and pick an entry marked
   **Windows WASAPI**; other kinds are refused (unless `--shared`, which resamples: results suspect).
 - nothing between the PC and the DAC may change the samples: no volume, EQ or "enhancement" in the
   driver or control panel, and, for a USB→S/PDIF interface, an output rate that follows the
@@ -507,23 +507,23 @@ The commands are for the PC source. **With a digital audio option (UPL‑B2/B29)
    tests play full-scale tones.
 2. **Set the DAC up by hand:** the right input, any filter or mode settings you want tested,
    EQ/DSP/"enhancers" off, and fixed-output mode if it has one.
-3. **Optional, offline:** `python measurements/dac_test.py --dry-run all` runs everything
+3. **Optional, offline:** `python plugins/dac/dac_test.py --dry-run all` runs everything
    against a stub and prints the SCPI, without touching the instrument or playing anything.
 4. **Check lock and level:**
    ```bash
-   python measurements/dac_test.py --port COM7 --source pc --device N --settle 0.6 check
+   python plugins/dac/dac_test.py --port COM7 --source pc --device N --settle 0.6 check
    ```
    Every rate should say `lock: YES`. If not: the cable, the DAC's input selection, or a rate
    the DAC doesn't support (drop it from `--fs`).
 5. **Set the volume**, if the DAC has one ([Setting the volume](#setting-the-volume)):
    ```bash
-   python measurements/dac_test.py --port COM7 --source pc --device N --settle 0.6 --target 2 setlevel
+   python plugins/dac/dac_test.py --port COM7 --source pc --device N --settle 0.6 --target 2 setlevel
    ```
    Leave out `--target 2` to find the loudest clean setting instead. Then leave the volume alone
    for the rest of the tests. Skip this step for a fixed-output DAC.
 6. **Run the tests**, all of them or the ones you want ([Running the tests](#running-the-tests)):
    ```bash
-   python measurements/dac_test.py --port COM7 --source pc --device N --settle 0.6 --label mydac all
+   python plugins/dac/dac_test.py --port COM7 --source pc --device N --settle 0.6 --label mydac all
    ```
    Pick the sample rates with `--fs`. Steps 5 and 6 can be one command:
    `--set-level --target 2 all`.
@@ -569,9 +569,9 @@ to aim for:
 THD about once a second while you turn the knob:
 
 ```bash
-python measurements/dac_test.py --port COM7 --target 2 setlevel             # aim for 2 V
-python measurements/dac_test.py --port COM7 setlevel                        # loudest clean setting
-python measurements/dac_test.py --port COM7 --set-level --target 2 all      # set it, then test
+python plugins/dac/dac_test.py --port COM7 --target 2 setlevel             # aim for 2 V
+python plugins/dac/dac_test.py --port COM7 setlevel                        # loudest clean setting
+python plugins/dac/dac_test.py --port COM7 --set-level --target 2 all      # set it, then test
 ```
 
 With `--target` each line says `turn UP` / `turn DOWN` / `OK` (within 0.1 dB, on the average of
@@ -586,14 +586,14 @@ UPL may be connected to the outputs. No headphones, no amplifier.
 #### Running the tests
 
 ```bash
-python measurements/dac_test.py --dry-run all                  # offline: runs everything
-python measurements/dac_test.py --port COM7 check              # lock, 0 dBFS level, balance, DC
-python measurements/dac_test.py --port COM7 fr                 # frequency response, diagnosed
-python measurements/dac_test.py --port COM7 --fs 44100 fft --images
-python measurements/dac_test.py --port COM7 --label mydac all  # the lot: ~26 min at 4 rates on GPIB
+python plugins/dac/dac_test.py --dry-run all                  # offline: runs everything
+python plugins/dac/dac_test.py --port COM7 check              # lock, 0 dBFS level, balance, DC
+python plugins/dac/dac_test.py --port COM7 fr                 # frequency response, diagnosed
+python plugins/dac/dac_test.py --port COM7 --fs 44100 fft --images
+python plugins/dac/dac_test.py --port COM7 --label mydac all  # the lot: ~26 min at 4 rates on GPIB
 
-# USB DAC: the PC is the source (find N with `python measurements/upacd_test.py devices`)
-python measurements/dac_test.py --port COM7 --source pc --device N --fs 44100,96000,192000 \
+# USB DAC: the PC is the source (find N with `python plugins/upacd/upacd_test.py devices`)
+python plugins/dac/dac_test.py --port COM7 --source pc --device N --fs 44100,96000,192000 \
     --settle 0.6 --label mydac_usb all
 ```
 
@@ -619,7 +619,7 @@ python measurements/dac_test.py --port COM7 --source pc --device N --fs 44100,96
 | `all` | Everything above except `volsweep` and `impulse`, in that order. `all --with-impulse` adds `impulse` at every `--fs`, **last**, so a missed trigger (UPL waits until STOP is pressed) can't cost the other results; it accepts `impulse`'s options (`--avg`, `--slope`, …). Off by default for that hang risk more than the time (+~4½ min on GPIB, +~9–10 min on RS‑232 at four rates, against ~26 min for `all` on GPIB). Not every test runs at every `--fs`: `stability`, `zout`, `polarity`, `multitone`, `linearity`, `imdlevel` run at the first rate only; `jitter` and `jtest` at the rates ≤ 48 kHz; `interface` at 48 kHz (or the first rate). Uses −10 dBFS for `fr`, −1 for `fft`/images, −3 for `imd` |
 
 **Options.** General options go **before** the test name, and a test's own options go **after** it:
-`dac_test.py --port COM7 --fs 48000 fr --points 61`. `python measurements/dac_test.py --help` and
+`dac_test.py --port COM7 --fs 48000 fr --points 61`. `python plugins/dac/dac_test.py --help` and
 `... <test> --help` list them too.
 
 | General option | Default | Does |
@@ -673,7 +673,7 @@ below ~60 Hz and is about 3× noisier than A22, so run a normal `fr` too for the
 range. For the stopband and images above fs/2, use `filter` or `fft --images`, not a sweep.
 
 The test is the same for every DAC. Optionally, `--dut-spec <name>` prints a DUT's published
-figures under each result, from `measurements/dut_specs/<name>.json` (format in that folder's
+figures under each result, from `dut_specs/<name>.json` (format in that folder's
 README). One is included: `elektor-dac2000` (Elektor Audio DAC 2000, Elektor Electronics
 11/99–1/2000).
 
@@ -703,7 +703,7 @@ leaves the analyzer's THD+N floor ~6 dB worse until a native RMS sweep or a powe
 own THD+N is worse than that (e.g. −84 dB) it's a false alarm.
 **Not yet run live:** `--dut` / `--volume`, `volsweep`, and `--source pc` into a real external DAC (only the laptop's own output so far).
 
-### Analog DUT characterization: preamps and friends (`measurements/analog_test.py`)
+### Analog DUT characterization: preamps and friends (`plugins/analog/analog_test.py`)
 
 The DAC suite's analog sibling, for anything analog in and analog out: a line preamp, a phono
 stage, a mic pre, a buffer. The UPL's analog generator drives the DUT's inputs, and its analog analyzer
@@ -723,8 +723,8 @@ UPL generator outputs → DUT inputs (XLR, or `--unbal` for the BNC output into 
 outputs → UPL analyzer inputs 1 and 2. **Nothing else on the DUT's outputs: no power amp, no
 headphones.** `thdn` deliberately drives the DUT into clipping.
 ```bash
-python measurements/analog_test.py --port COM7 --vin 0.5 check
-python measurements/analog_test.py --port COM7 --vin 0.5 --set-level --target 2 --label mypre all
+python plugins/analog/analog_test.py --port COM7 --vin 0.5 check
+python plugins/analog/analog_test.py --port COM7 --vin 0.5 --set-level --target 2 --label mypre all
 ```
 - `check` must say `signal: OK`. It also prints the gain, L−R, **DC offset at the output** (check
   this before a power amp ever sees the DUT), and absolute polarity.
@@ -796,15 +796,15 @@ python tools/testsignals.py --formats 48000/24        # just one
 Dithered files use ±1 LSB TPDF; 14–16 are undithered on purpose. **Several files are near or
 (16) above full scale — never with headphones plugged in or speakers connected.**
 
-`measurements/upacd_test.py` plays them with `--wav` (tones and staircase levels come from the
+`plugins/upacd/upacd_test.py` plays them with `--wav` (tones and staircase levels come from the
 sidecar), or with `--external` just listens while a player plays the file itself:
 
 ```bash
 # PC plays into a DAC (any USB DAC, a player in USB-DAC mode...)
-python measurements/upacd_test.py --upl-port COM7 --device N --exclusive --label mydac_96k \
+python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive --label mydac_96k \
     --wav testsignals/96k_24/11_level_staircase.wav linearity
 # the DUT plays the copied file itself (a DAP's own playback): press play when told
-python measurements/upacd_test.py --upl-port COM7 --external --label dap_96k \
+python plugins/upacd/upacd_test.py --upl-port COM7 --external --label dap_96k \
     --wav testsignals/96k_24/10_third_octaves_-6dBFS.wav segments
 ```
 
@@ -814,7 +814,7 @@ rejected by the selective filter and no frequency lock below −90 dBFS: all 15 
 a planted 0.5 dB error at −100 dBFS came back out, and −120 dBFS read the correct noise-limited
 +0.9 dB. Not yet run live.
 
-### UPA-CD test-disc playback (`measurements/upacd_test.py`)
+### UPA-CD test-disc playback (`plugins/upacd/upacd_test.py`)
 
 Plays R&S Audio Test Disc tracks from this PC into any DUT while the UPL measures. The DUT is
 whatever sits between the sound device and the UPL's analyzer input, so the same script covers a
@@ -822,18 +822,18 @@ USB DAC, a DAC or processor further down the chain, or **this laptop's own outpu
 `--device` at a different output and `--label` the run:
 
 ```bash
-python measurements/upacd_test.py devices                       # find the output index
+python plugins/upacd/upacd_test.py devices                       # find the output index
 
 # a USB DAC
-python measurements/upacd_test.py --upl-port COM7 --device N --exclusive \
+python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive \
     --label mydac_44k linearity
 
 # the laptop's own headphone/line output (needs a 3.5mm -> XLR adapter into the UPL)
-python measurements/upacd_test.py --upl-port COM7 --device N --exclusive \
+python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive \
     --label laptop_builtin linearity
 
 # any stepped-tone track, generic
-python measurements/upacd_test.py --upl-port COM7 --device N --exclusive segments \
+python plugins/upacd/upacd_test.py --upl-port COM7 --device N --exclusive segments \
     --track 6 --tones 20,40,100,200,500,1000,5000,7000,10000,16000,18000,20000
 ```
 
@@ -860,7 +860,7 @@ the whole pipeline, segmentation included, with no instrument and no audio devic
 than conventional program sources". Straight into the UPL analyzer that is fine; through an
 amplifier into speakers it is not. `CLAUDE.md` has the full track listing.
 
-### Analyzer filter checks (`measurements/filter_test.py`)
+### Analyzer filter checks (`plugins/filter/filter_test.py`)
 
 Internal loopback only (`INP:TYPE GEN2`), so nothing needs to be patched. Two parts:
 
@@ -871,7 +871,7 @@ Internal loopback only (`INP:TYPE GEN2`), so nothing needs to be patched. Two pa
   A‑weighting, and through a 1–5 kHz user bandpass.
 
 ```bash
-python measurements/filter_test.py --port COM2      # -> results/filter_test/loopback_<time>/
+python plugins/filter/filter_test.py --port COM2      # -> results/filter_test/loopback_<time>/
 ```
 
 Sends `*RST` first; leaves filters off and the generator at 0 V. Keep user lowpass cutoffs at or
@@ -902,7 +902,7 @@ remote control adds.
 
 | Guide | Unit | Adds |
 |---|---|---|
-| [DCX2496_README.md](DCX2496_README.md) | Behringer DCX2496 crossover | `dcx2496.py` driver; crossover/EQ/gain set by the PC and measured by the UPL (`measurements/analog_test.py --dut dcx`, `measurements/dcx_balanced_test.py`) |
+| [DCX2496_README.md](DCX2496_README.md) | Behringer DCX2496 crossover | `dcx2496.py` driver; crossover/EQ/gain set by the PC and measured by the UPL (`plugins/analog/analog_test.py --dut dcx`, `plugins/dcx/dcx_balanced_test.py`) |
 | [M51_README.md](M51_README.md) | NAD M51 DAC | `nad_m51.py` driver; `dac_test.py --dut m51` (volume set/restore, `volsweep`) |
 
 To add a unit: a driver module at the top level, a class in `dac_test.py`'s `DUTS` if it's a DAC
@@ -926,9 +926,11 @@ for when that isn't available or you want a single member on stdout.)
 
 | Folder | Contents |
 |---|---|
-| top level | UPL control (`upl_capture.py`, `ser_in.py`), `report.py` (results folders + reports), `upl_selftest.py`, `audio_tests.py`; DUT drivers and their tools (`dcx2496.py`, `nad_m51.py`, see the equipment guides) |
+| top level | UPL control (`upl_capture.py`, `ser_in.py`), `rig.py` (measuring code the tests share), `report.py` (results folders + reports), `upl_selftest.py`, `audio_tests.py`; DUT drivers and their tools (`dcx2496.py`, `nad_m51.py`, see the equipment guides) |
 | `docs/` | the quick start page, made for GitHub Pages |
-| `measurements/` | characterization scripts: each drives the UPL (and usually a DUT) through one test and writes a results folder |
+| `plugins/` | the tests, one folder per kind of device: each script drives the UPL (and usually a DUT) through a test and writes a results folder. [How they work and how to write one](plugins/README.md) |
+| `measurements/` | your own single-file tests |
+| `dut_specs/` | published figures to print beside the readings (`--dut-spec`) |
 | `tools/` | utilities: disk/file backup, SNDFILE batch transfer, LZH extraction, test-signal generator |
 | `external/`, `DISK1/`, `DISK2/` | third-party files (manuals, app notes, UPA‑CD, B23 data, firmware disks, DUT docs), **git-ignored** except a README in each saying what goes there |
 | `testsignals/` | generated test WAVs, **git-ignored** — rebuild with `tools/testsignals.py` |

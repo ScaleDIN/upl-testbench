@@ -18,7 +18,7 @@ ROOT = os.path.dirname(HERE)
 RESULTS = os.path.join(ROOT, "results")
 
 SELFTEST = "upl_selftest.py"
-SKIP_TESTS = {"measurements/dac_oneshot.py"}         # asks its own questions; dac_test does the work
+SKIP_TESTS = {"plugins/dac/dac_oneshot.py"}         # asks its own questions; dac_test does the work
 # set by the UI, or plumbing an AI has no business choosing
 SKIP_OPTS = {"port", "upl_port", "baud", "timeout", "outdir", "label", "output", "state_file",
              "stay_remote", "dry_run", "no_preflight", "zip", "dut_spec", "no_reset"}

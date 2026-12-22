@@ -1,0 +1,14 @@
+{
+  "key": "adc",
+  "title": "ADC test",
+  "about": "Analog in, recorded by this PC: ADCs and audio interface inputs.",
+  "version": "1.0",
+  "api": 1,
+  "order": 30,
+  "tests": [
+    {
+      "script": "adc_test.py",
+      "title": "ADC test (USB input)"
+    }
+  ]
+}

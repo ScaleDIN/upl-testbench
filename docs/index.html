@@ -128,6 +128,12 @@ footer{color:var(--mut);font-size:15px;margin-top:60px;padding-bottom:50px}
 <p>Press <b>Stop</b> and wait a moment: it finishes the current reading, mutes the generator and still writes a report. Avoid <b>Force stop</b>. Over GPIB it can hang the UPL until you switch it off and on.</p>
 <div class="warn"><p><b>Stop and the check before long tests are new</b> and haven't been tried on a real UPL yet. The first time you press Stop, look at the UPL's screen to confirm the generator is muted.</p></div>
 
+<h2 id="update">Updates</h2>
+<p>At the bottom of the page, <b>Check for updates</b> asks GitHub whether there's a newer version. Tick <b>Check once a day</b> to have it look by itself. It never installs anything. To update, run <code>git pull</code>, or unzip the new version into a new folder and copy over your <code>results</code> folder, <code>webui/setups.json</code>, <code>webui/state.json</code> and any tests you made.</p>
+
+<h3>More tests</h3>
+<p>Each kind of test is a plugin. Under <b>Plugins</b>, <b>Look on GitHub</b> lists the ones available, and you choose what to install. You can also <a href="https://github.com/ScaleDIN/upl-testbench/blob/master/plugins/README.md">write your own</a>.</p>
+
 <h2>Read more</h2>
 <ul>
 <li><a href="https://github.com/ScaleDIN/upl-testbench/blob/master/webui/README.md">The web page in detail</a></li>

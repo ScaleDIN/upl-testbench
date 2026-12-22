@@ -29,7 +29,7 @@ import time
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 from upl_capture import connect, DryRunUPL  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
 import preflight  # noqa: E402

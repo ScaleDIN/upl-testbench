@@ -13,8 +13,8 @@ the analyzer's noise floor (~1e-5V) with THD+N near 0dB, the signal isn't actual
 the analyzer -- check the physical connections before trusting the numbers.
 
 Usage:
-  python measurements/dcx_balanced_test.py balanced     --dcx-port COM2 --upl-port COM7
-  python measurements/dcx_balanced_test.py single_ended --dcx-port COM2 --upl-port COM7 \
+  python plugins/dcx/dcx_balanced_test.py balanced     --dcx-port COM2 --upl-port COM7
+  python plugins/dcx/dcx_balanced_test.py single_ended --dcx-port COM2 --upl-port COM7 \
       --compare results/dcx_balanced_test/balanced_<timestamp>
 
 Output: results/dcx_balanced_test/<mode>_<timestamp>/ (--label overrides the mode as the
@@ -26,7 +26,7 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 import numpy as np  # noqa: E402
 from upl_capture import connect  # noqa: E402
 from dcx2496 import DCX2496  # noqa: E402
