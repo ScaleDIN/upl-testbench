@@ -14,6 +14,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--disk", required=True, help="file backup of the UPL's C: drive")
     ap.add_argument("--slow", type=float, default=1)
+    ap.add_argument("--fpga", default="", help="as in upl_emu.py")
+    ap.add_argument("--basic", action="store_true", help="as in upl_emu.py")
     ap.add_argument("--keep", action="store_true", help="keep the working folder (logs, screenshots)")
     a = ap.parse_args()
     tmp = tempfile.mkdtemp(prefix="uplbench_"); c = os.path.join(tmp, "c"); out = os.path.join(tmp, "out")
@@ -23,7 +25,7 @@ def main():
     print("%s, %s, Python %s, slowed %gx" % (platform.machine(), platform.system(), platform.python_version(), a.slow))
     with open(os.path.join(tmp, "console.txt"), "w") as con:
         p = subprocess.Popen([sys.executable, os.path.join(HERE, "upl_emu.py"), "--cdrive", c, "--out", out, "--seconds", "1800",
-                              "--shot", "1e9", "--tcp", str(port), "--once", "--no-port-log", "--dsp-log", "0", "--slow", str(a.slow)], stdout=con, stderr=con)
+                              "--shot", "1e9", "--tcp", str(port), "--once", "--no-port-log", "--dsp-log", "0", "--slow", str(a.slow), "--fpga", a.fpga] + ["--basic"] * a.basic, stdout=con, stderr=con)
     bad = 0
     try:
         t0 = time.time(); log = os.path.join(out, "emu.log")
@@ -65,6 +67,7 @@ def main():
         u.ser.close()
         try: p.wait(30)
         except subprocess.TimeoutExpired: pass
+        for x in re.findall(r"FPGA: .*", open(log, encoding="utf-8", errors="replace").read()): print(x)
         m = re.search(r"([\d.]+) M code blocks", open(log, encoding="utf-8", errors="replace").read()); print("code blocks: %s M" % (m and m[1]))
     finally:
         if p.poll() is None: p.kill(); p.wait()

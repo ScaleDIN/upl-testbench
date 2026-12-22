@@ -10,9 +10,18 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 ## Next
 1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
    the VGA callbacks; profile again first.
-2. Then stage 2, on the bench with a spare Digital Board 1078.2708, never first in the working UPL.
+2. The FPGA logic is written and simulated (`fpga/README.md`). The firmware runs through it (`--fpga sim`).
+   With an Olimex board and a Pi: run `--fpga /dev/spidev0.0` (`SpiLink`, never tried)
+   and measure the SPI delay per read, before drawing an adapter board (what that needs: `fpga/README.md`). Without hardware left: mount a USB stick for `--adrive` by itself,
+   a sound for `BEEP` (a Pi pin and a buzzer).
+3. Then stage 2, on the bench with a spare Digital Board 1078.2708, never first in the working UPL.
 
 ## Done
+- **BIOS and video BIOS saved** from the real UPL over GPIB, MD5 checked: `results/BIOS` (details in `fpga/README.md`).
+- **`.BAS` macros run** (`--basic`): R&S's DOS drivers are loaded and run. `bench.py --basic` right, also with `--fpga sim`.
+- **Drive A: is a folder** (`--adrive`, for a USB stick): save, load, copy and MD5 checked. Beeps are logged.
+- **Firmware runs through the simulated FPGA** (2026-12-22): all of `bench.py` right, no bus errors.
+- **FPGA logic simulated** (2026-12-22): all tests pass, a recorded start replays exactly, fits an HX8K at 105 MHz.
 - Boots to the full screen; buttons, knob, ENTER; panels, bargraph, OPTIONS.
 - **`bench.py` on a real Pi 4** (2026-12-22, one run): all checks right. Boot 40 s, `*RST` 8 s, 10-point sweep 4.0 s (real
   UPL 4.9 s), 8k FFT with setup 12 s. This says nothing about ISA timing or IRQ latency.
@@ -25,6 +34,7 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
   `*RST`, single readings, sweep, 8k FFT over DMA channel 6. `../upl_capture.py` takes `--port socket://localhost:5025`.
 
 ## Known gaps
+- Macros: only three of R&S's tried; none that measures. No wildcards or other DOS programs.
 - The DSP programs don't run. `uplhw.py` fakes `DUAL_RMS`, the FFT, `GET_LEVEL` and `VEC_SQRT`/`VEC_QUAD`; other functions
   (THD, THD+N, DFD, filters, waveform) are untested and will probably wait for ever for a result.
 - FFT levels aren't in volts. Channel 2 gets the same signal as channel 1. Zoom FFT and digital instruments not tried.
@@ -32,7 +42,8 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 - No GPIB. No fake boards for B1, B5, B29. The EEPROM is blank, so the start-up prompts get ENTER pressed for them.
 
 ## The hardware idea (proposed, nothing bought or built)
-Pi 4 or CM4 + iCE40 HX8K + 5 V level shifters + 14.318 MHz oscillator on one ISA card, linked by SPI. The FPGA does the bus
+The CPU board has a female ISA slot and a male-male riser to the Digital Board, so the adapter is a small motherboard, not a card.
+Pi 4 or CM4 + iCE40 HX8K (Olimex iCE40HX8K-EVB suits: enough pins, 512 KB SRAM for the DMA) + 5 V level shifters + 14.318 MHz oscillator on one board, linked by SPI. The FPGA does the bus
 cycles, latches IRQ10 and runs DMA channel 6 into its own memory. Slot pin **B7 carries -15 V: leave it unconnected.**
 Steady traffic about 2,400 accesses/s, peak about 130,000 in one second at start-up. SPI speed and prices are not checked.
 

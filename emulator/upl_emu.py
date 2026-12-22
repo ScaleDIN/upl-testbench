@@ -7,12 +7,13 @@ point it at results/DISK, the program writes files such as SETUP\\UPL.SET.
 
     py emulator/upl_emu.py --cdrive <copy of results/DISK> --out <folder> --seconds 40
 """
-import argparse, collections, datetime, os, struct, sys, time
+import argparse, collections, datetime, os, re, shutil, struct, sys, time
 from unicorn import *
 from unicorn.x86_const import *
-import devices
+import devices, dosdrv
 
 STUB = 0xF000
+CALL_END = 0x910          # where a driver returns to, see guest_call()
 XMS_OFF = 0x0800
 PRINT_OFF = 0x940
 CF, ZF, IF, TF = 1, 0x40, 0x200, 0x100
@@ -64,7 +65,7 @@ class Emu:
         self.keys = KeyBuffer(self)
         self.xms = {}
         self.files = {}
-        self.cwd = "UPL"; self.via = self.modes = 0; self.lasttext = self.remote = self.nextkey = self.panels = 0
+        self.cwds = {"C": "UPL", "A": ""}; self.drive = "C"; self.roots = {"C": a.cdrive, "A": a.adrive}; self.via = self.modes = 0; self.lasttext = self.remote = self.nextkey = self.panels = 0
         self.dta = (0, 0)
         self.finds = {}
         self.lasterr = self.strategy = self.umb = 0
@@ -75,6 +76,7 @@ class Emu:
             self.w16(i * 4 + 2, STUB)
             uc.mem_write(STUB * 16 + i * 4, b"\xf4\xcf\x90\x90")
         uc.mem_write(STUB * 16 + XMS_OFF, b"\xf4\xcb")
+        uc.mem_write(STUB * 16 + CALL_END, b"\xf4\x90")
         uc.mem_write(STUB * 16 + 0x900, b"\xf4\x90\xcd\x1c\xcf")   # IRQ0: tick, then the user hook INT 1Ch
         self.w16(8 * 4, 0x900)
         # INT 21h/40h to the console, ds:dx text, cx count: push regs; for each char INT 10h ah=0Eh bl=7; pop; iret
@@ -99,6 +101,11 @@ class Emu:
         uc.hook_add(UC_HOOK_INSN, self.bus.on_in, None, 1, 0, UC_X86_INS_IN)
         uc.hook_add(UC_HOOK_INSN, self.bus.on_out, None, 1, 0, UC_X86_INS_OUT)
         uc.hook_add(UC_HOOK_MEM_UNMAPPED, self.on_unmapped)
+        self.cf = self.zf = None; self.dev = {}; self.basic = ""; self.base = 0
+        if a.basic:             # as UPL.BAT and the unit's own CONFIG file do it, without IECX: there is no GPIB
+            c = os.path.join(a.cdrive, "UPL", "UPL.CFG"); self.basic = open(c).read().strip() if os.path.exists(c) else ""
+            n = {"BAS0": "-bp64 -bd32", "BAS1": "-bp32 -bd64"}.get(self.basic, "-bp64 -bd64"); self.basic = self.basic if self.basic[:3] == "BAS" else "BAS2"; a.args = (n + " " + a.args).strip()
+            self.dev = dosdrv.load(self, ["C:\\UPL\\DRIVER\\" + x for x in ("STRINX.SYS", "GRAPHX.SYS /A", "BEPX.SYS")])
         self.load(a.exe, a.args)
 
     # ---- small helpers -------------------------------------------------------------------
@@ -141,7 +148,7 @@ class Emu:
         hdr = h[4] * 16
         env = b"".join(x.encode() + b"\0" for x in (
             "COMSPEC=C:\\COMMAND.COM", "PATH=C:\\UPL;C:\\DOS", "TEMP=C:\\TEMP", "UPL_PATH=C:\\UPL\\",
-            "BOARD=UM586", "UPL_LANG=U", "UPL_SET=NONE", "PROMPT=$p$g")) + b"\0\x01\0" + exe.encode() + b"\0"
+            "BOARD=UM586", "UPL_LANG=U", "UPL_SET=" + (self.basic or "NONE"), "PROMPT=$p$g")) + b"\0\x01\0" + exe.encode() + b"\0"
         first = 0x0800
         self.mcbs = [[first, 0x20, 0x0000]]
         envs = first + 1
@@ -239,27 +246,8 @@ class Emu:
                     self.log("time limit"); break
                 if t > shot:
                     self.snapshot("t%03d" % shot); shot += self.a.shot
-                self.bus.poll(t)
-                if self.modes == 1: self.boot_keys(); self.panels = time.time()
-                elif self.a.tcp and self.modes > 1 and self.remote < 6: self.go_remote()
-                if self.r("fl") & IF and (self.r("cs") != STUB or self.r("ip") > 0x900):
-                    v = self.bus.irq()
-                    if v is not None:
-                        self.interrupt(v)
-                cs, ip = self.r("cs"), self.r("ip")
-                if cs == STUB and (ip < 0x400 or ip in (0x900, 0x901, XMS_OFF, XMS_OFF + 1)):   # HLT may leave ip on or after it
-                    self.stub(ip); continue
-                self.stopped.value = -1
-                try:
-                    self.uc.emu_start(cs * 16 + ip, 0xFFFFFFFF)
-                except UcError as e:
-                    if self.stopped.value < 0:
-                        self.log("CPU ERROR", e, self.err, self.where(), self.m(self.r("cs") * 16 + self.r("ip"), 16).hex())
-                        self.log("callers", self.callers())
-                        break
-                if self.bus.fault:
-                    raise self.bus.fault
-                if self.failed.value: raise RuntimeError("no memory for the stack of an interrupt, at " + self.where())
+                self.tend(t)
+                if not self.step(): break
         except Exit as e:
             self.log("EXIT", e)
         finally:
@@ -271,6 +259,45 @@ class Emu:
                 bp, i, c = struct.unpack("<3H", self.m(ss * 16 + bp, 6)); self.log("caller %04X:%04X\n" % (c - self.base & 0xFFFF, i) + self.disasm(c, i))
             self.snapshot("end")
             self.report()
+
+    def tend(self, t):
+        self.bus.poll(t)
+        if self.modes == 1: self.boot_keys(); self.panels = time.time()
+        elif self.a.tcp and self.modes > 1 and self.remote < 6: self.go_remote()
+
+    def step(self):
+        """One slice of the CPU, or one of our DOS and BIOS stand-ins. False = the program crashed."""
+        if self.r("fl") & IF and (self.r("cs") != STUB or self.r("ip") > 0x900):
+            v = self.bus.irq()
+            if v is not None:
+                self.interrupt(v)
+        cs, ip = self.r("cs"), self.r("ip")
+        if cs == STUB and (ip < 0x400 or ip in (0x900, 0x901, XMS_OFF, XMS_OFF + 1)):   # HLT may leave ip on or after it
+            self.stub(ip); return True
+        self.stopped.value = -1
+        try:
+            self.uc.emu_start(cs * 16 + ip, 0xFFFFFFFF)
+        except UcError as e:
+            if self.stopped.value < 0:
+                self.log("CPU ERROR", e, self.err, self.where(), self.m(self.r("cs") * 16 + self.r("ip"), 16).hex())
+                self.log("callers", self.callers())
+                return False
+        if self.bus.fault:
+            raise self.bus.fault
+        if self.failed.value: raise RuntimeError("no memory for the stack of an interrupt, at " + self.where())
+        return True
+
+    def guest_call(self, seg, off, **regs):
+        """Run a far routine of a device driver to its end, from inside a DOS call, on DOS's own stack."""
+        old = {n: self.r(n) for n in R}; via, cf, zf = self.via, self.cf, self.zf; self.via = 0
+        for n, v in dict(regs, ss=dosdrv.TOP, sp=0x0FF0, ds=seg, cs=seg, ip=off, fl=0x202).items(): self.s(n, v)
+        self.push(STUB); self.push(CALL_END)
+        while not (self.r("cs") == STUB and self.r("ip") in (CALL_END, CALL_END + 1)):
+            self.tend(self.now())
+            if not self.step(): raise RuntimeError("a device driver crashed")
+            if self.now() > self.a.seconds: raise Exit("time limit in a device driver")
+        for n, v in old.items(): self.s(n, v)
+        self.via, self.cf, self.zf = via, cf, zf
 
     def stub(self, ip):
         if ip in (0x900, 0x901):
@@ -432,7 +459,7 @@ class Emu:
             return ["%05X %04X:%04X bp %04X\n" % (r[i & 4095], ss[i & 4095], sp[i & 4095], bp[i & 4095]) for i in range(max(0, b - n), b)]
         return ["%05X" % r[i & 4095] for i in range(max(0, b - n), b)]
 
-    def tty(self, c): self.con.append(chr(c)); self.lasttext = time.time()
+    def tty(self, c): self.con.append(chr(c)); self.lasttext = time.time(); c == 7 and self.log("BEEP (bell character)")
 
     def go_remote(self):
         """--tcp: once the panels are up, OPTIONS -> Remote via -> COM2, by key press like an operator."""
@@ -449,7 +476,10 @@ class Emu:
         if self.modes != 1 or self.a.no_boot_keys or self.keys or time.time() - self.lasttext < 0.3: return
         t = "".join(self.con[-160:]); self.lasttext = time.time() + 0.5
         if any(k in t for k in ("any key", "other key", "board nr.:", "ENTER ->")):
-            self.log("start-up prompt: ENTER pressed"); self.keys.append(0x1C0D)
+            self.log("start-up prompt: ENTER pressed")
+            if self.dev and "board nr.:" in t:           # needs a number now; the blank EEPROM is only in memory
+                for c in "0101": self.keys.append(ord(c))
+            self.keys.append(0x1C0D)
 
     def hooked_write(self):
         """The firmware hooks INT 10h and draws console text itself in mode 12h (colour, pixel offset and
@@ -500,15 +530,22 @@ class Emu:
     # ---- DOS -----------------------------------------------------------------------------
     def host(self, p):
         p = p.replace("/", "\\").strip()
-        if p[1:2] == ":":
-            if p[0].upper() != "C": raise FileNotFoundError(p)
-            p = p[2:]
-        if not p.startswith("\\"): p = self.cwd + "\\" + p
+        dr = self.drive
+        if p[1:2] == ":": dr = p[0].upper(); p = p[2:]
+        root = self.roots.get(dr)
+        if not root or not os.path.isdir(root): raise FileNotFoundError(dr + ":" + p)      # no stick in drive A:
+        if not p.startswith("\\"): p = self.cwds[dr] + "\\" + p
         parts = []
         for x in p.split("\\"):
             if x == "..": parts = parts[:-1]
             elif x not in ("", "."): parts.append(x if os.name == "nt" else x.upper())     # the backup is all upper case
-        return os.path.join(self.a.cdrive, *parts)
+        if dr == "C": return os.path.join(root, *parts)
+        r = root                                        # a stick may hold names in either case
+        for x in parts: r = os.path.join(r, next((n for n in (os.listdir(r) if os.path.isdir(r) else ()) if n.upper() == x.upper()), x.upper()))
+        return r
+    def rel(self, h):
+        """A file's DOS name, for the log."""
+        d = next(d for d, r in self.roots.items() if r and os.path.abspath(h).startswith(os.path.abspath(r))); return d + ":\\" + os.path.relpath(h, self.roots[d]).replace("/", "\\")
 
     def fail(self, e): self.cf = 1; self.s("ax", e); self.lasterr = e
 
@@ -523,26 +560,47 @@ class Emu:
         try: f()
         except (FileNotFoundError, NotADirectoryError): self.fail(2)
         except PermissionError: self.fail(5)
+        except OSError as e:
+            if e.errno != 22: raise
+            self.fail(3)                     # a name that Windows cannot have
 
     def dsdx(self): return self.r("ds") * 16 + self.r("dx")
 
-    def d02(self): self.tty(self.r("dl"))
+    # With --basic the console is R&S's CON driver (colours, cursor and function key codes); otherwise tty().
+    def con_out(self, seg, off, n):
+        t = self.m(seg * 16 + off, n).decode("cp437") if n else ""; self.con += t; self.lasttext = time.time()
+        if "\7" in t: self.log("BEEP (bell character)")
+        return self.dev["CON"].transfer(dosdrv.WRITE, seg, off, n)[1]
+    def con_put(self, c): self.w8(dosdrv.TOP * 16 + 0x80, c); self.con_out(dosdrv.TOP, 0x80, 1)
+    def con_key(self): self.dev["CON"].transfer(dosdrv.READ, dosdrv.TOP, 0x80, 1); return self.m(dosdrv.TOP * 16 + 0x80, 1)[0]
+    def con_ready(self): return not self.dev["CON"].request(dosdrv.PEEK, b"\0") & dosdrv.BUSY
+
+    def d02(self): self.con_put(self.r("dl")) if self.dev else self.tty(self.r("dl"))
     def d06(self):
+        if self.dev:
+            if self.r("dl") != 0xFF: self.con_put(self.r("dl")); return
+            k = self.con_ready(); self.zf = not k; self.s("al", self.con_key() if k else 0); return
         if self.r("dl") != 0xFF: self.tty(self.r("dl")); return
         self.zf = not self.keys
         self.s("al", self.keys.popleft() & 255 if self.keys else 0)
     def d07(self):
-        if self.keys: self.s("al", self.keys.popleft() & 255)
+        if self.dev:
+            c = self.con_key(); self.s("al", c)
+            if self.r("ah") == 1: self.con_put(c)       # function 1 shows the key
+        elif self.keys: self.s("al", self.keys.popleft() & 255)
         else: self.log("waiting for a DOS key: ", self.retaddr()); raise Exit("DOS key wait; console: " + "".join(self.con)[-400:])
     d08 = d01 = d07
     def d09(self):
         a = self.dsdx()
+        if self.dev: self.con_out(self.r("ds"), self.r("dx"), self.m(a, 1000).find(b"$")); return
         for c in self.m(a, 1000).split(b"$")[0]: self.tty(c)
-    def d0b(self): self.s("al", 0xFF if self.keys else 0)
+    def d0b(self): self.s("al", 0xFF if (self.con_ready() if self.dev else self.keys) else 0)
     def d0c(self): pass
     def d0d(self): pass
-    def d0e(self): self.s("al", 22)
-    def d19(self): self.s("al", 2)
+    def d0e(self):
+        d = chr(65 + self.r("dl")); self.s("al", 22)
+        if self.roots.get(d): self.drive = d
+    def d19(self): self.s("al", ord(self.drive) - 65)
     def d1a(self): self.dta = (self.r("ds"), self.r("dx"))
     def d25(self):
         n = self.r("al"); self.log("set vector %02X = %04X:%04X" % (n, self.r("ds") - self.base, self.r("dx")))
@@ -569,24 +627,27 @@ class Emu:
     def d3b(self):
         h = self.host(self.asciz(self.dsdx()))
         if not os.path.isdir(h): return self.fail(3)
-        self.cwd = os.path.relpath(h, self.a.cdrive).replace("/", "\\"); self.cwd = "" if self.cwd == "." else self.cwd
-        self.log("chdir", self.cwd)
+        d, p = self.rel(h).split(":\\"); self.cwds[d] = "" if p == "." else p; self.log("chdir", d, p)
 
     def newfile(self, p, mode, tag):
         if os.path.basename(p).upper().split(".")[0] in ("CON", "NUL", "AUX", "PRN", "COM1", "COM2", "LPT1"):
             f = "dev:" + os.path.basename(p)
         elif os.path.isdir(p): return self.fail(5)
         else: f = open(p, mode)
+        self.newhandle(f, None); h = self.r("ax"); self.log(tag, p if isinstance(f, str) else self.rel(p), "->", h)
+    def newhandle(self, f, n):
         h = 5
         while h in self.files: h += 1
-        self.files[h] = f; self.s("ax", h); self.log(tag, p[len(self.a.cdrive):], "->", h)
+        self.files[h] = f; self.s("ax", h)
+        if n: self.log("open device", f, "->", h)
     def d3c(self): self.newfile(self.host(self.asciz(self.dsdx())), "w+b", "create")
     def d5b(self):
         p = self.host(self.asciz(self.dsdx()))
         if os.path.exists(p): return self.fail(80)
         self.newfile(p, "w+b", "create")
     def d3d(self):
-        n = self.asciz(self.dsdx())
+        n = self.asciz(self.dsdx()); d = self.dev.get(n.upper().split("\\")[-1].split(".")[0].rstrip(":"))
+        if d is not None: return self.newhandle(d, n)
         try: self.newfile(self.host(n), "rb" if self.r("al") & 7 == 0 else "r+b", "open")
         except FileNotFoundError: self.log("open FAILED", n, "from", self.retaddr()); raise
     def d3e(self):
@@ -594,19 +655,24 @@ class Emu:
         if f and not isinstance(f, str): f.close()
     def d3f(self):
         h, n = self.r("bx"), self.r("cx"); f = self.files.get(h)
+        if isinstance(f, dosdrv.Device): return self.s("ax", f.read(self.r("ds"), self.r("dx"), n))
+        if self.dev and h == 0: return self.s("ax", self.dev["CON"].read(self.r("ds"), self.r("dx"), n))
         if f is None: return self.fail(6) if h > 4 else self.s("ax", 0)
         b = b"" if isinstance(f, str) else f.read(n)
         if b: self.put(self.dsdx(), b)
         self.s("ax", len(b))
     def d40(self):
         h, n = self.r("bx"), self.r("cx"); f = self.files.get(h); b = self.m(self.dsdx(), n) if n else b""
+        if isinstance(f, dosdrv.Device): return self.s("ax", f.transfer(dosdrv.WRITE, self.r("ds"), self.r("dx"), n)[1])
         if f is None or isinstance(f, str):
+            if f and f[4:7].upper() not in ("CON", ""): return self.s("ax", n)       # serial and printer ports: nothing is connected
+            if self.dev: self.s("ax", self.con_out(self.r("ds"), self.r("dx"), n)); return
             for c in b: self.tty(c)
             self.hooked_write()
         elif n: f.write(b)
         else: f.truncate()
         self.s("ax", n)
-    def d41(self): p = self.host(self.asciz(self.dsdx())); self.log("delete", p[len(self.a.cdrive):]); os.remove(p)
+    def d41(self): p = self.host(self.asciz(self.dsdx())); self.log("delete", self.rel(p)); os.remove(p)
     def d42(self):
         f = self.files.get(self.r("bx")); o = self.r("cx") << 16 | self.r("dx")
         if f is None or isinstance(f, str): self.s("ax", 0); self.s("dx", 0); return
@@ -620,15 +686,24 @@ class Emu:
         if self.r("al") == 0: self.s("cx", 0x10 if os.path.isdir(p) else 0x20)
     def d44(self):
         al, h = self.r("al"), self.r("bx"); f = self.files.get(h)
+        if isinstance(f, dosdrv.Device) and al < 8:
+            if al == 0: self.s("dx", f.info())
+            elif al == 1: f.raw = bool(self.r("dl") & 0x20)
+            elif al in (2, 3):
+                s, n = f.transfer((dosdrv.IOCTL_IN, dosdrv.IOCTL_OUT)[al - 2], self.r("ds"), self.r("dx"), self.r("cx")); self.s("ax", n)
+                if s & dosdrv.ERROR: self.fail(1)
+            elif al in (6, 7): self.s("al", 0 if f.request((dosdrv.IN_READY, dosdrv.OUT_READY)[al - 6]) & dosdrv.BUSY else 0xFF)
+            else: self.fail(1)
+            return
         if al == 0: self.s("dx", 0x80D3 if h < 3 else 0x80C0 if f is None or isinstance(f, str) else 2)
         elif al in (6, 7): self.s("al", 0xFF)
-        elif al == 8: self.s("ax", 1)
+        elif al == 8: self.s("ax", 0 if (h & 255 or ord(self.drive) - 64) == 1 else 1)
         elif al in (9, 10): self.s("dx", 0)
         elif al == 0x0E: self.s("al", 0)
         elif al == 1: pass
         else: self.fail(1)
     def d45(self): self.fail(4)
-    def d47(self): self.put(self.r("ds") * 16 + self.r("si"), self.cwd.upper().encode() + b"\0")
+    def d47(self): self.put(self.r("ds") * 16 + self.r("si"), self.cwds.get(chr(64 + self.r("dl")) if self.r("dl") else self.drive, "").upper().encode() + b"\0")
 
     def merge(self):
         i = 0
@@ -672,9 +747,32 @@ class Emu:
                 self.merge(); self.log("resize %04X to %d kB %s" % (b[0] + 1, n // 64, ok))
                 return None if ok else self.fail(8)
         self.fail(9)
-    def d4b(self): self.log("EXEC", self.asciz(self.dsdx())); self.fail(2)
+    def d4b(self):
+        n = self.asciz(self.dsdx()); o, g = struct.unpack("<HH", self.m(self.r("es") * 16 + self.r("bx") + 2, 4)); a = g * 16 + o
+        tail = self.m(a + 1, self.m(a, 1)[0]).decode("cp437").strip(); self.log("EXEC", n, tail)
+        if self.r("al") or not n.upper().endswith("COMMAND.COM") or tail[:2].upper() != "/C": return self.fail(2)
+        self.exitcode = 0
+        try: self.command(tail[2:].strip())
+        except (OSError, ValueError) as e: self.exitcode = 1; self.log("DOS command failed:", e)
+
+    def command(self, c):
+        """The simple DOS commands that BASIC macros use. No wildcards."""
+        w = c.split() or [""]; n = w[0].lower(); a = [x for x in w[1:] if not x.startswith("/")]
+        if n[:2] == "cd" and len(n) > 2: a = [n[2:]] + a; n = "cd"           # cd\upl
+        if n in ("cd", "chdir") and a:
+            h = self.host(a[0])
+            if not os.path.isdir(h): raise FileNotFoundError(a[0])
+            d, p = self.rel(h).split(":\\"); self.cwds[d] = "" if p == "." else p
+        elif len(n) == 2 and n[1] == ":" and self.roots.get(n[0].upper()): self.drive = n[0].upper()
+        elif n in ("del", "erase") and len(a) == 1: os.remove(self.host(a[0])); self.log("delete", a[0])
+        elif n in ("md", "mkdir") and len(a) == 1: os.mkdir(self.host(a[0]))
+        elif n == "copy" and len(a) == 2:
+            t = self.host(a[1]); shutil.copyfile(self.host(a[0]), os.path.join(t, os.path.basename(self.host(a[0]))) if os.path.isdir(t) else t)
+        elif n in ("ren", "rename") and len(a) == 2: h = self.host(a[0]); os.rename(h, os.path.join(os.path.dirname(h), a[1].upper()))
+        else: raise ValueError("not supported here: " + c)
     def d4c(self): raise Exit("exit code %d; callers %s" % (self.r("al"), self.callers()))
-    def d4d(self): self.s("ax", 0)
+    exitcode = 0
+    def d4d(self): self.s("ax", self.exitcode)
 
     def d4e(self):
         p = self.asciz(self.dsdx()); h = self.host(p); d, pat = os.path.split(h); at = self.r("cx")
@@ -693,6 +791,7 @@ class Emu:
             return x(n, pat)
         L = [os.path.join(d, n) for n in sorted(os.listdir(d)) if fit(n)]
         L = [x for x in L if at & 0x10 or not os.path.isdir(x)]
+        L = [x for x in L if re.fullmatch(r"[^. ]{1,8}(\.[^. ]{1,3})?", os.path.basename(x))]     # DOS can't show other names
         k = len(self.finds) + 1; self.finds[k] = L
         self.put(self.dta[0] * 16 + self.dta[1], struct.pack("<I", k) + bytes(17))
         self.d4f(first=True)
@@ -745,12 +844,15 @@ class Emu:
         self.log("%.1f M code blocks" % (self.blocks() / 1e6)); self.log("int counts", dict(self.counts().most_common(12)))
         self.log("unhandled", dict(self.unhandled))
         self.bus.report()
+        if self.bus.fpga: self.log(self.bus.fpga.report())
         self.logf.close()
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cdrive", required=True, help="a COPY of the UPL's C: drive")
+    ap.add_argument("--adrive", default="", help="folder that is drive A: (a USB stick, for example); the firmware may write to it")
+    ap.add_argument("--basic", action="store_true", help="start with BASIC (option B10) as UPL.BAT does, with R&S's DOS drivers: needed for .BAS macros")
     ap.add_argument("--exe", default="C:\\UPL\\UPL_UI.EXE")
     ap.add_argument("--args", default="")
     ap.add_argument("--out", required=True)
@@ -761,6 +863,7 @@ if __name__ == "__main__":
     ap.add_argument("--trace-stack", action="store_true")
     ap.add_argument("--slice", type=int, default=3000, help="code blocks between timer checks")
     ap.add_argument("--no-hw", action="store_true", help="leave SERPA/PERIF2 out (reads give FFFF)")
+    ap.add_argument("--fpga", default="", help="reach the hardware through fpga/isa_bridge.v: 'sim' = simulated (fpga/build.sh lib), or an SPI device such as /dev/spidev0.0 (never tried)")
     ap.add_argument("--mux", default="56", help="hex, SERPA status pins 0-6")
     ap.add_argument("--key", action="append", default=[], help="TIME:SCANCODE:ASCII hex, e.g. 20:1C:0D")
     ap.add_argument("--no-port-log", action="store_true", help="don't log hardware accesses: much faster")

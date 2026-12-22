@@ -89,7 +89,10 @@ signal. **Stage 1 (same day):** SCPI over a virtual COM2 works (`--tcp 5025`, th
 0.001 %; an 8k FFT comes in by DMA channel 6, 3744 lines like live. All still right when run 10x slower, just sluggish.
 `emulator/bench.py` **on a real Pi 4: all right, no changes needed**, now fast enough (boot 40 s, 10-point sweep 4.0 s against
 the real UPL's 4.9 s; one run), since `slicer.c` delivers the interrupts in C. **The fake BIOS must report an FPU** (equipment word bit 1), or the firmware emulates floating
-point in software; missing it made the FFT step 7x slower on the Pi. State and next steps: `emulator/HANDOFF.md`. Details: `emulator/README.md`. Always run it
+point in software; missing it made the FFT step 7x slower on the Pi. State and next steps: `emulator/HANDOFF.md`. Details: `emulator/README.md`. **FPGA side written and simulated (same day), `emulator/fpga/`:** ISA cycles, IRQ10 and
+DMA channel 6 for the Olimex iCE40HX8K-EVB; replays 421,237 recorded firmware accesses exactly and fits the chip. The firmware runs through it (`--fpga sim`), sweep
+and FFT right. No hardware yet. The beeper is the PC speaker (ports 42h, 43h, 61h), so on the CPU board, not on ISA.
+**BIOS copies saved** (`results/BIOS`): Cirrus CL-GD62x5 VGA BIOS 1.22B from C0000h, PhoenixBIOS 4.0 R6.0 (02/04/04) from F0000h. Always run it
 on a copy of `results/DISK`. Also found: the Analog Board has an EEPROM of its own holding its board number; a blank
 one makes the firmware ask for the number on the board's bar code label (**note that number down** when the case is open).
 
@@ -750,7 +753,7 @@ The CPU board is the **least R&S‑proprietary part** and is replaceable from th
 
   | Ref | What | Notes |
   |---|---|---|
-  | left edge | **full ISA card-edge connector** | the carrier *is* an ISA card in the UPL backplane |
+  | left edge | **female 98-pin ISA slot** (corrected 2026‑12‑22, clear photo; this said card edge) | the carrier is a small *motherboard*; a male-male riser joins it to the Digital Board |
   | X10, X20, X30, X40 | the four ETX mating sockets | |
   | X3 | round DIN socket | most likely the keyboard |
   | **X106** | **RJ45 jack** (integrated magnetics) | Ethernet from the module's DM9102AE — see below |

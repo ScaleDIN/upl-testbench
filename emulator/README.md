@@ -23,6 +23,9 @@ through a 10 kHz low-pass.
 - `--tcp 5025`: virtual COM2. The emulator sets OPTIONS -> Remote via COM2 itself (about 20 s after start, log line
   "remote control ready"); then every script here works with `--port socket://localhost:5025`, for example
   `py upl_capture.py --port socket://localhost:5025 --timeout 30 nsweep --points 10`. `--once`: stop when the client leaves.
+- `--fpga sim`: reach the fake hardware through the simulated FPGA, see `fpga/README.md`.
+- `--adrive DIR`: a folder as drive A:, for example a USB stick. The firmware saves, loads, copies and checks files there; only names
+  that fit 8.3 are listed.
 - `--slow N`: behave like a computer N times slower. `--no-port-log`: skip `ports.log`.
 - `--no-hw`: no hardware; the firmware stops with "Cannot boot DSP 0!".
 - `--trace-stack`, `--watch ADDR`, `--trace-xms`: debugging.
@@ -37,6 +40,8 @@ Output: `emu.log`, `ports.log` (every I/O access), `ports_summary.txt`, `dsp.log
 | `devices.py` | VGA, interrupt/timer/DMA/keyboard chips, port log |
 | `uplhw.py` | fake SERPA, PERIF2, EEPROM, setup RAM, DSP loader protocol |
 | `bench.py` | speed test, see below |
+| `dosdrv.py` | loads DOS device drivers for `--basic` |
+| `fpga_link.py`, `fpga/` | the FPGA for a real ISA slot (simulated only) and the driver for it |
 | `slicer.c` | native hook that hands control back for the timer |
 | `udis.py`, `c3xdis.py` | x86 and TMS320C3x listers used for the analysis |
 
@@ -91,6 +96,23 @@ keyboard poll (INT 16h); VGA and port callbacks.
 - Generator frequency: phase step of a 4096-point table, `80990Bh` (integer part) and `O0_GENTAB` (fraction).
 - Status register 1390h bit 9 is the generator board's alarm (GINT, **active low**), bit 10 a PERIF2 event. With bit 9
   stuck at 0 the firmware shows GEN OVERLOAD and restarts every measurement for ever.
+
+## Beeper
+The PC speaker: `BEPX.SYS` and the firmware's own routine (image offset `291AFh`) set timer 2 (ports 43h, 42h) and bits 0-1 of port 61h.
+That is on the CPU board, not on the ISA bus, so the FPGA never sees it. `emu.log` gets a `BEEP` line; no sound is made. The firmware sounds the
+bell character at the empty-EEPROM prompt and for a BASIC error (seen with `--basic`). Its own routine hasn't run yet, not at the
+end of a sweep, nor for a value out of range, with Beeper ON.
+
+## Macros (.BAS)
+Start with `--basic`; then `SYST:PROG:EXEC 'A:\SNDFILE.BAS'` runs a macro from drive A: or C:. Tried: `SNDFILE.BAS` (sent the right number of
+bytes), `USERMAC.BAS` and `IMPEDANC.BAS` (screens and soft keys drawn). `*OPT?` lists B10 from the keys in `UPL\REF\INSTKEY.NR` on the disk copy.
+- `--basic` gives the start options of `UPL.BAT` for the unit's setting (`UPL.CFG`) and loads R&S's own DOS drivers `STRINX` (console and
+  `STRIN`), `GRAPHX` and `BEPX`, running their code (`dosdrv.py`). `IECX` is left out: there is no GPIB. The EEPROM
+  prompt now needs a board number, and gets a made-up 0101.
+- **Don't send queries while a macro starts:** the macro reads the reply itself. That is why `SNDFILE` once said "file not found".
+- Macros must be saved with SAVE. BASIC doesn't run a plain-text listing this way; load that with its `ALOAD` command.
+- `COMMAND.COM /C` handles `cd`, `del`, `copy`, `ren`, `md`, one file at a time. Other commands fail and are logged.
+- What a macro sends to COM1, COM2 or a printer is thrown away.
 
 ## Screen text
 The firmware hooks INT 10h (`0884:0125`) and draws console text itself in mode 12h, so console output has to go

@@ -230,8 +230,13 @@ class Bus:
         self.uart = Uart(self, emu.a.tcp) if emu.a.tcp else None
         self.hw = None
         if not emu.a.no_hw:
-            import uplhw
-            self.hw = uplhw.UplHardware(self)
+            if emu.a.fpga:
+                import fpga_link
+                self.hw = fpga_link.Fpga(self, emu.a.fpga)
+            else:
+                import uplhw
+                self.hw = uplhw.UplHardware(self)
+        self.fpga = self.hw if emu.a.fpga else None      # runs DMA channel 6 and holds IRQ10 itself
 
     # ---- interrupts
     def raise_irq(self, n): self.irr[n >> 3] |= 1 << (n & 7)
@@ -247,6 +252,7 @@ class Bus:
                     if self.isr[1] >> j & 1: break
                     if self.irr[1] & ~self.imr[1] & 1 << j:
                         self.irr[1] &= ~(1 << j); self.isr[1] |= 1 << j; self.isr[0] |= 4
+                        if self.fpga: self.fpga.taken(8 + j)
                         return 0x70 + j
                 if self.isr[0] & 4: return None
             elif self.irr[0] & ~self.imr[0] & b:
@@ -264,6 +270,13 @@ class Bus:
             self.e.log("key", hex(sc))
         if self.hw: self.hw.poll(t)
         if self.uart: self.uart.poll()
+
+    beep = None
+    def speaker(self, on):
+        """The PC speaker: timer 2 gives the pitch, bits 0 and 1 of port 61h switch it on. Only logged so far."""
+        t = self.e.now()
+        if on and not self.beep: self.beep = t, self.PIT / self.pit[2][0]
+        elif not on and self.beep: self.e.log("BEEP %.0f Hz, %.0f ms" % (self.beep[1], (t - self.beep[0]) * 1000)); self.beep = None
 
     def kbd_read(self):
         if self.kb: self.kblast = self.kb.popleft()
@@ -312,6 +325,7 @@ class Bus:
         if p == 0x71:
             t = time.localtime(); b = lambda v: v // 10 * 16 + v % 10
             return {0: b(t.tm_sec), 2: b(t.tm_min), 4: b(t.tm_hour), 7: b(t.tm_mday), 8: b(t.tm_mon), 9: b(t.tm_year % 100), 0x0A: 0x26, 0x0B: 2, 0x0D: 0x80, 0x10: 0x40, 0x14: 0x21}.get(self.cmos, 0)
+        if self.fpga and p in (0xC8, 0xCA, 0xD0): self.fpga.dma_sync()
         if p == 0xD0: v = self.dtc; self.dtc = 0; return v
         if p in (0xC0, 0xC2, 0xC4, 0xC6, 0xC8, 0xCA, 0xCC, 0xCE):
             c = self.dma[(p - 0xC0) >> 2]; i = (p >> 1 & 1); v = c[2 + i] >> (8 if self.dff else 0) & 255; self.dff ^= 1; return v
@@ -345,10 +359,10 @@ class Bus:
                 else: c[0] = (v << 8 | self.lo) or 65536; c[2] = 0; self.e.log("PIT%d reload %d" % (p & 3, c[0])) if p == 0x40 else None
             else: c[0] = (v << 8 if c[1] == 2 else v) or 65536
         elif p == 0x60: self.kb.append(0xFA)          # keyboard acknowledges every command byte
-        elif p == 0x61: self.p61 = v & 15
+        elif p == 0x61: self.speaker(v & 3 == 3); self.p61 = v & 15
         elif p == 0x70: self.cmos = v & 127
         elif p == 0xD8: self.dff = 0
-        elif p == 0xD4: self.dmask = self.dmask & ~(1 << (v & 3)) | (v >> 2 & 1) << (v & 3)
+        elif p == 0xD4: self.dmask = self.dmask & ~(1 << (v & 3)) | (v >> 2 & 1) << (v & 3); self.fpga and v & 3 == 2 and self.fpga.dma_mask(v >> 2 & 1)
         elif p == 0xD6: self.dmode[v & 3] = v
         elif p in (0x89, 0x8A, 0x8B, 0x8F): self.page[p] = v
         elif 0xC0 <= p <= 0xCE and not p & 1:

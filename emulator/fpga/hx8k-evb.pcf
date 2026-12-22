@@ -1,0 +1,114 @@
+# iCE40HX8K-EVB Rev B1. Balls read from Olimex's schematic; the choice of header pins is a proposal for the adapter card.
+set_io clk100 J3
+set_io sd[0]      C14  # PIO0_00
+set_io sd[1]      B15  # PIO0_01
+set_io sd[2]      D13  # PIO0_02
+set_io sd[3]      B14  # PIO0_03
+set_io sd[4]      C12  # PIO0_04
+set_io sd[5]      E11  # PIO0_05
+set_io sd[6]      C13  # PIO0_06
+set_io sd[7]      A16  # PIO0_07
+set_io sd[8]      A15  # PIO0_08
+set_io sd[9]      B13  # PIO0_09
+set_io sd[10]     E10  # PIO0_10
+set_io sd[11]     C11  # PIO0_11
+set_io sd[12]     D11  # PIO0_12
+set_io sd[13]     B12  # PIO0_13
+set_io sd[14]     B10  # PIO0_14
+set_io sd[15]     B11  # PIO0_15
+set_io sa[0]      C10  # PIO0_16
+set_io sa[1]      A10  # PIO0_17
+set_io sa[2]      A11  # PIO0_18
+set_io sa[3]      D10  # PIO0_19
+set_io sa[4]      C9   # PIO0_20
+set_io sa[5]      E9   # PIO0_21
+set_io sa[6]      D9   # PIO0_22
+set_io sa[7]      A9   # PIO0_23
+set_io sa[8]      F9   # PIO0_24
+set_io sa[9]      F7   # PIO0_26
+set_io sa[10]     B9   # PIO0_27
+set_io sa[11]     D8   # PIO0_28
+set_io sa[12]     B8   # PIO0_29
+set_io sa[13]     A7   # PIO0_30
+set_io sa[14]     C7   # PIO0_31
+set_io sa[15]     B7   # PIO0_32
+set_io sa[16]     B6   # PIO0_33
+set_io sa[17]     C6   # PIO0_34
+set_io sa[18]     D7   # PIO0_35
+set_io sa[19]     A6   # PIO0_36
+set_io sa[20]     D6   # PIO0_37
+set_io sa[21]     A5   # PIO0_38
+set_io sa[22]     B5   # PIO0_39
+set_io sa[23]     E6   # PIO0_40
+set_io sbhe_n     B4   # PIO0_41
+set_io bale       A2   # PIO0_42
+set_io aen        D5   # PIO0_43
+set_io ior_n      A1   # PIO0_44
+set_io iow_n      C5   # PIO0_45
+set_io memr_n     C4   # PIO0_46
+set_io memw_n     B3   # PIO0_47
+set_io sd_dir     D4   # PIO0_48
+set_io buf_oe_n   E5   # PIO0_49
+set_io iochrdy    D3   # PIO0_50
+set_io iocs16_n   C3   # PIO0_51
+set_io memcs16_n  R14  # PIO1_00
+set_io drq6       R15  # PIO1_01
+set_io dack6_n    P14  # PIO1_02
+set_io tc         P15  # PIO1_03
+set_io resetdrv   P16  # PIO1_04
+set_io bclk       M13  # PIO1_05
+set_io irq[0]     M14  # PIO1_06
+set_io irq[1]     L12  # PIO1_07
+set_io irq[2]     N16  # PIO1_08
+set_io irq[3]     L13  # PIO1_09
+set_io irq[4]     L14  # PIO1_10
+set_io irq[5]     K12  # PIO1_11
+set_io irq[6]     M16  # PIO1_12
+set_io irq[7]     J10  # PIO1_13
+set_io irq[8]     M15  # PIO1_14
+set_io irq[9]     J11  # PIO1_15
+set_io irq[10]    L16  # PIO1_16
+set_io spi_sck    K13  # PIO1_17
+set_io spi_cs_n   K14  # PIO1_18
+set_io spi_mosi   J15  # PIO1_19
+set_io spi_miso   K15  # PIO1_20
+set_io attn       K16  # PIO1_21
+set_io ram_a[0]   N6   # PIO2_00
+set_io ram_a[1]   T1   # PIO2_01
+set_io ram_a[2]   P4   # PIO2_02
+set_io ram_a[3]   R2   # PIO2_03
+set_io ram_a[4]   N5   # PIO2_04
+set_io ram_a[5]   T2   # PIO2_05
+set_io ram_a[6]   P5   # PIO2_06
+set_io ram_a[7]   R3   # PIO2_07
+set_io ram_a[8]   R5   # PIO2_08
+set_io ram_a[9]   T3   # PIO2_09
+set_io ram_a[10]  R4   # PIO2_10
+set_io ram_a[11]  M7   # PIO2_11
+set_io ram_a[12]  N7   # PIO2_12
+set_io ram_a[13]  P6   # PIO2_13
+set_io ram_a[14]  M8   # PIO2_14
+set_io ram_a[15]  T5   # PIO2_15
+set_io ram_a[16]  R6   # PIO2_16
+set_io ram_a[17]  P8   # PIO2_17
+set_io ram_dq[0] T8
+set_io ram_dq[1] P7
+set_io ram_dq[2] N9
+set_io ram_dq[3] T9
+set_io ram_dq[4] M9
+set_io ram_dq[5] R9
+set_io ram_dq[6] K9
+set_io ram_dq[7] P9
+set_io ram_dq[8] R10
+set_io ram_dq[9] L10
+set_io ram_dq[10] P10
+set_io ram_dq[11] N10
+set_io ram_dq[12] T10
+set_io ram_dq[13] T11
+set_io ram_dq[14] T15
+set_io ram_dq[15] T14
+set_io ram_cs_n T6
+set_io ram_oe_n L9
+set_io ram_we_n T7
+set_io led[0] M12
+set_io led[1] R16

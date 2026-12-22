@@ -40,3 +40,6 @@ __pycache__/
 # emulator: built from slicer.c on first run
 /emulator/slicer.dll
 /emulator/slicer.so
+
+# FPGA simulation and place-and-route output
+/emulator/fpga/build/
