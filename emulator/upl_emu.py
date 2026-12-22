@@ -58,6 +58,9 @@ class Emu:
         self.vga = devices.VGA(self)
         uc.mmio_map(0xA0000, 0x10000, self.vga.read, None, self.vga.write, None)
         self.bus = devices.Bus(self)
+        if a.screen == "upl":
+            if not self.bus.fpga: sys.exit("--screen upl needs --fpga")
+            self.vga.far = self.bus.fpga
         self.err = None
         self.running = True
         self.seen = set()
@@ -101,7 +104,9 @@ class Emu:
         uc.hook_add(UC_HOOK_INSN, self.bus.on_in, None, 1, 0, UC_X86_INS_IN)
         uc.hook_add(UC_HOOK_INSN, self.bus.on_out, None, 1, 0, UC_X86_INS_OUT)
         uc.hook_add(UC_HOOK_MEM_UNMAPPED, self.on_unmapped)
-        self.cf = self.zf = None; self.dev = {}; self.basic = ""; self.base = 0
+        self.cf = self.zf = None; self.dev = {}; self.basic = ""; self.base = 0; self.rom10 = self.chain = None
+        if a.vbios: self.start_vbios(open(a.vbios, "rb").read())
+        elif a.screen == "upl": self.start_vbios(self.bus.fpga.read_rom(0xC0000, 32768))     # from the chip on the Digital Board
         if a.basic:             # as UPL.BAT and the unit's own CONFIG file do it, without IECX: there is no GPIB
             c = os.path.join(a.cdrive, "UPL", "UPL.CFG"); self.basic = open(c).read().strip() if os.path.exists(c) else ""
             n = {"BAS0": "-bp64 -bd32", "BAS1": "-bp32 -bd64"}.get(self.basic, "-bp64 -bd64"); self.basic = self.basic if self.basic[:3] == "BAS" else "BAS2"; a.args = (n + " " + a.args).strip()
@@ -139,6 +144,16 @@ class Emu:
     def on_unmapped(self, uc, acc, addr, size, val, _):
         self.err = "unmapped access %x at %s" % (addr, self.where())
         return False
+
+    def start_vbios(self, d):
+        """Start the UPL's own video BIOS as a PC does: at C000h, by a far call to its byte 3. From then on it does INT 10h."""
+        if d[:2] != b"\x55\xaa" or sum(d[:d[2] * 512]) & 255: sys.exit("the video BIOS is not an intact option ROM")
+        self.put(0xFF065, b"\xcf")              # the system BIOS's video entry of old, which it calls: nothing to do
+        self.put(0xC0000, d); self.w16(0x472, 0); self.guest_call(0xC000, 3)
+        o, g = self.r16(0x40), self.r16(0x42); self.log("video BIOS started, INT 10h at %04X:%04X, mode %02X" % (g, o, self.m(0x449, 1)[0]))
+        if g != 0xC000: sys.exit("the video BIOS did not take over INT 10h")
+        self.rom10 = g, o; self.w16(0x40, 0x40); self.w16(0x42, STUB)       # ours first, to see what is printed; then the real one
+    def int42(self): pass                       # the system BIOS's own video routines: no other display here
 
     # ---- program loader ------------------------------------------------------------------
     def load(self, exe, args):
@@ -316,6 +331,9 @@ class Emu:
         if self.via:       # finish the call in guest code at F000:via, which returns with IRET
             sp = self.r("sp") - 6; self.s("sp", sp); self.uc.mem_write(self.r("ss") * 16 + sp, struct.pack("<3H", i, c, f))
             i, c, f, self.via = self.via, STUB, 0x202, 0
+        if self.chain:     # hand the call on, as if it had gone there at once
+            sp = self.r("sp") - 6; self.s("sp", sp); self.uc.mem_write(self.r("ss") * 16 + sp, struct.pack("<3H", i, c, f))
+            (c, i), self.chain, f = self.chain, None, f & ~(IF | TF)
         self.s("ip", i); self.s("cs", c); self.s("fl", f)
 
     def retaddr(self):
@@ -384,6 +402,11 @@ class Emu:
         k = "int10 ax=%04X bx=%04X" % (self.r("ax"), self.r("bx")); self.i10 = getattr(self, "i10", collections.Counter()); self.i10[k] += 1
         if self.i10[k] == 1: self.log(k, "from", self.retaddr(), "b1470=" + self.m((self.base + 0x884) * 16 + 0x1470, 4).hex())
         ah, al = self.r("ah"), self.r("al")
+        if self.rom10:
+            if ah == 0: self.modes += al == 0x12; self.vga.mode = al & 0x7F; self.log("video mode %02X" % al, "from", self.retaddr())
+            elif ah in (9, 10, 0x0E): self.con.append(chr(al))
+            elif ah == 0x13: self.con += self.m(self.r("es") * 16 + self.r("bp"), self.r("cx") * (2 if al & 2 else 1))[::2 if al & 2 else 1].decode("cp437")
+            self.chain = self.rom10; return
         if ah == 0:
             self.modes += al == 0x12      # the 1st is the opening screen, the 2nd the panels
             self.log("video mode %02X" % al, "from", self.retaddr()); self.vga.set_mode(al & 0x7F, al & 0x80)
@@ -853,6 +876,9 @@ if __name__ == "__main__":
     ap.add_argument("--cdrive", required=True, help="a COPY of the UPL's C: drive")
     ap.add_argument("--adrive", default="", help="folder that is drive A: (a USB stick, for example); the firmware may write to it")
     ap.add_argument("--basic", action="store_true", help="start with BASIC (option B10) as UPL.BAT does, with R&S's DOS drivers: needed for .BAS macros")
+    ap.add_argument("--vbios", default="", help="the UPL's own video BIOS (32 KB, saved from C0000h): it does INT 10h instead of our stand-in")
+    ap.add_argument("--screen", default="", choices=("", "upl"), help="upl: draw on the UPL's own screen too, through --fpga, with the video BIOS found there")
+    ap.add_argument("--board-rom", default="", help="with --fpga sim: the video BIOS file that the simulated Digital Board holds")
     ap.add_argument("--exe", default="C:\\UPL\\UPL_UI.EXE")
     ap.add_argument("--args", default="")
     ap.add_argument("--out", required=True)

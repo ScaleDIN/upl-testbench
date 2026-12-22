@@ -94,9 +94,8 @@ transfer ends early. 16-bit accesses must be at even addresses. Up to about 245 
   original CPU board (user, 2026-12-22); a Pi 4 complains below about 4.7 V.
 - **Saved (2026-12-22), in `results/BIOS` (not in git):** the video BIOS at C0000h, Cirrus "CL-GD62x5 VGA BIOS Version 1.22B", 32 KB, checksum
   right; and the system BIOS at F0000h, PhoenixBIOS 4.0 Release 6.0, dated 02/04/04. So the start-up code for the UPL's own LCD
-  exists as a file. **It almost certainly sits on the Digital Board:** D52, a 32-pin PLCC with an R&S program label (1078.2772.00) beside
-  the Cirrus chip, and a Cirrus/Quadtel licence sticker. Then it survives a dead CPU board, and the adapter can read it at C0000h.
-  Not tried: running it in the emulator.
+  exists as a file. **It sits on the Digital Board:** D52, a 32 KB EPROM that the Cirrus chip switches on (Service Manual Vol. 2, drawing
+  1078.2708.01S). It survives a dead CPU board, and the adapter can read it at C0000h. It runs in the emulator (`../README.md`).
 - **Decided (2026-12-22):** own LCD with HDMI as fallback, Pi 4, Olimex board plugged on, the user solders it by hand.
 - **Drawn (2026-12-23): `adapter/`**, schematic, board, parts list and order files. Rev A, never built.
 - **Remote control:** the Pi's Ethernet first. The emulator already takes SCPI over TCP (`--tcp`), but only from the Pi itself; it has to be opened to

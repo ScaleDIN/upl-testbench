@@ -83,6 +83,7 @@ class VGA:
         self.crt[0x13] = 40; self.crt[0x0C] = self.crt[0x0D] = 0
 
     def read(self, uc, off, size, _):
+        if self.far: self.far.mem_touch(0xA0000 + off, size)
         v = 0
         for i in range(size):
             o = off + i & 0xFFFF; self.lat = l = [int(self.p[k][o]) for k in range(4)]
@@ -96,6 +97,7 @@ class VGA:
 
     def write(self, uc, off, size, val, _):
         self.writes += 1
+        if self.far: self.far.mem_write(0xA0000 + off, size, val)
         g = self.gc; wm = g[5] & 3; mask = self.seq[2]; rot = g[3] & 7; fn = g[3] >> 3 & 3; l = self.lat
         for i in range(size):
             o = off + i & 0xFFFF; b = val >> 8 * i & 255; bm = g[8]
@@ -112,7 +114,21 @@ class VGA:
                 elif fn == 3: d ^= l[k]
                 self.p[k][o] = d & bm | l[k] & ~bm & 255
 
+    far = None              # --screen upl: the UPL's own display chip, behind the FPGA. It gets every access too.
+    def moved(self, p):
+        """The CRTC and status ports are at 3Dx (bit 0 of the misc register = 1, colour) or 3Bx, never at both. Returns 3Dx, or 0."""
+        if p & 0x3F0 == 0x3C0: return p
+        if p & 15 not in (4, 5, 10): return 0
+        return p & 15 | 0x3D0 if (p & 0x3F0 == 0x3D0) == bool(self.misc & 1) else 0
+
     def port_in(self, p):
+        v = self.port_in2(p)                            # also keeps our copy in step
+        return self.far.read(p, 1) if self.far else v
+
+    def port_in2(self, p):
+        p = self.moved(p)
+        if p == 0x3C2: return 0x10                      # colour screen connected
+        if p == 0x3C3: return 3
         if p == 0x3C5: return self.seq[self.si & 63]
         if p == 0x3C4: return self.si
         if p == 0x3CE: return self.gi
@@ -131,6 +147,8 @@ class VGA:
         return 0xFF
 
     def port_out(self, p, v):
+        if self.far: self.far.write(p, 1, v)
+        p = self.moved(p)
         if p == 0x3C4: self.si = v
         elif p == 0x3C5: self.seq[self.si & 63] = v
         elif p == 0x3CE: self.gi = v
@@ -310,7 +328,7 @@ class Bus:
     def rd(self, p, size):
         if self.hw and self.hw.owns(p): return self.hw.read(p, size)
         if size > 1: return self.rd(p, 1) | self.rd(p + 1, 1) << 8
-        if 0x3C0 <= p < 0x3E0: return self.e.vga.port_in(p)
+        if 0x3B0 <= p < 0x3E0 and p != 0x3BC: return self.e.vga.port_in(p)
         if p in (0x21, 0xA1): return self.imr[p >> 7]
         if p in (0x20, 0xA0): c = p >> 7; return self.isr[c] if self.rdisr[c] else self.irr[c]
         if 0x40 <= p <= 0x42:
@@ -339,7 +357,7 @@ class Bus:
     def wr(self, p, size, v):
         if self.hw and self.hw.owns(p): return self.hw.write(p, size, v)
         if size > 1: self.wr(p, 1, v & 255); return self.wr(p + 1, 1, v >> 8 & 255)
-        if 0x3C0 <= p < 0x3E0: self.e.vga.port_out(p, v)
+        if 0x3B0 <= p < 0x3E0 and p != 0x3BC: self.e.vga.port_out(p, v)
         elif p in (0x20, 0xA0):
             c = p >> 7
             if v & 0x18 == 8: self.rdisr[c] = v & 1 if v & 2 else self.rdisr[c]

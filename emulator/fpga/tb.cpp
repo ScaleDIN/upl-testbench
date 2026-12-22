@@ -47,7 +47,7 @@ struct Board {
         if (dack != pdack) { if (s) fail("DACK moved during a strobe"); t_dack = now; pdack = dack; }
         if (tc && !ptc) tcs++; ptc = tc;
         // open-collector answers, decoded from the address
-        bool io16 = !aen && isSerpa(a) && !(a & 0x4000) && cs16, m16 = (a >> 17) == (0xC0000 >> 17) && a < 0xE0000;
+        bool io16 = !aen && isSerpa(a) && !(a & 0x4000) && cs16, m16 = (a >> 17) == (0xC0000 >> 17) && a < 0xE0000 && !ext;
         d.p_iocs16__n.set<bool>(!io16); d.p_memcs16__n.set<bool>(!m16);
         if (s && !ps) {                                            // strobe starts
             t_low = now; cyc++; was16 = dack || (s & 3 ? io16 : m16);
@@ -80,7 +80,8 @@ struct Board {
     // simlib.cpp: another program is the board. xlines: bit 0 = interrupt, bit 1 = DMA request
     bool ext = false; int (*xin)(int, int) = nullptr; void (*xout)(int, int, int) = nullptr; int (*xdma)() = nullptr; uint32_t *xlines = nullptr;
     uint16_t rd(uint32_t a, int s, bool dack) {
-        if (ext) { if (dack) return xdma(); if (s & 4) return 0xFFFF; bool w = !(a & 1) && !d.p_sbhe__n.get<bool>(); int v = xin(a, w ? 2 : 1); return w ? v : a & 1 ? v << 8 | 0xFF : 0xFF00 | v; }
+        if (ext) { if (dack) return xdma(); bool w = !(s & 4) && !(a & 1) && !d.p_sbhe__n.get<bool>(); int v = xin(s & 4 ? a | 1 << 30 : a, w ? 2 : 1);     // bit 30: memory
+             return w ? v : v << 8 | v; }
         if (dack) { int ch = ctl >> 5 & 1; dmaw++; bool hi = dma_uses_sa1 ? a >> 1 & 1 : half; if (tx[ch].empty()) { fail("DMA read with nothing to give"); return 0; } return hi ? tx[ch].front() >> 16 : tx[ch].front(); }
         if (replay) { if (want.empty()) return 0; uint32_t v = want.front(); return v; }
         if (s & 4) { if (a >= 0xA0000 && a < 0xA0100) return 0xFF00 | vga[a & 255]; if ((a >> 17) == (0xC0000 >> 17)) return mem16[a >> 1 & 255]; return 0xFFFF; }
@@ -104,7 +105,7 @@ struct Board {
         if (n == 6 && hi) ra++;
     }
     void wr(uint32_t a, int s, uint16_t v, bool sbhe) {
-        if (ext) { if (s & 2) { bool w = !(a & 1) && sbhe; xout(a, w ? 2 : 1, w ? v : a & 1 ? v >> 8 : v & 0xFF); } return; }
+        if (ext) { if (s & 8) xout(a | 1 << 30, 1, a & 1 && sbhe ? v >> 8 : v & 0xFF); if (s & 2) { bool w = !(a & 1) && sbhe; xout(a, w ? 2 : 1, w ? v : a & 1 ? v >> 8 : v & 0xFF); } return; }
         if (replay) { writes++; seen.push_back(a << 16 | ((a & 0x4000) || !sbhe ? v & 0xFF : v)); return; }
         if (s & 8) { if (a >= 0xA0000 && a < 0xA0100) vga[a & 255] = v; if ((a >> 17) == (0xC0000 >> 17)) { uint16_t &m = mem16[a >> 1 & 255]; if (!(a & 1)) m = (m & 0xFF00) | (v & 0xFF); if (sbhe) m = (m & 0xFF) | (v & 0xFF00); } return; }
         if (!isSerpa(a)) return;

@@ -97,6 +97,15 @@ keyboard poll (INT 16h); VGA and port callbacks.
 - Status register 1390h bit 9 is the generator board's alarm (GINT, **active low**), bit 10 a PERIF2 event. With bit 9
   stuck at 0 the firmware shows GEN OVERLOAD and restarts every measurement for ever.
 
+## The UPL's own video BIOS and screen
+- `--vbios FILE`: the UPL's video BIOS (Cirrus CL-GD62x5 1.22B, 32 KB, saved from C0000h) is started as a PC does it and then does INT 10h
+  instead of our stand-in. Same picture: 495 of 307,200 pixels differed, at a turning symbol and one grey pattern.
+- `--screen upl --fpga ...`: every display access also goes through the FPGA to the UPL's own display chip, and the video BIOS is read from the
+  Digital Board. In simulation (`--fpga sim --board-rom FILE`) a second display model on the bus ends up with the same picture,
+  palette and registers (`screen_upl.png`), after 1.7 million bytes. Our display model knows only standard VGA, so what the
+  BIOS does to the real chip's own registers and to the LCD is **not tested**.
+- Cost: the benchmark needs 10.7 s of SPI time with the screen, 2 s without. Half of it is reading screen memory, which only loads the chip's latches.
+
 ## Beeper
 The PC speaker: `BEPX.SYS` and the firmware's own routine (image offset `291AFh`) set timer 2 (ports 43h, 42h) and bits 0-1 of port 61h.
 That is on the CPU board, not on the ISA bus, so the FPGA never sees it. `emu.log` gets a `BEEP` line; no sound is made. The firmware sounds the

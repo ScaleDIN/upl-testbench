@@ -54,7 +54,7 @@ def res(value, a, b, block="pull"): rn[0] += 1; part("R%d" % rn[0], "Device:R", 
 for n in ("IOR", "IOW", "MEMR", "MEMW", "BALE", "BCLK"): res("33", "DRV_" + n, "SLOT_" + n, "series")
 res("33", "OSC_OUT", "SLOT_OSC", "series")
 for n in ("IOR", "IOW", "MEMR", "MEMW", "SMEMR", "SMEMW", "DACK6", "RESETDRV", "REFRESH", "DACKX", "IOCHCK", "MASTER"): res("4k7", V5, "SLOT_" + n)
-res("1k", V5, "SLOT_IOCHRDY"); res("1k", V5, "SLOT_0WS"); res("330", V5, "SLOT_IOCS16"); res("330", V5, "SLOT_MEMCS16")
+res("1k", V5, "SLOT_IOCHRDY"); res("1k", V5, "SLOT_0WS"); res("1k", V5, "SLOT_IOCS16"); res("1k", V5, "SLOT_MEMCS16")     # not the 330 ohm of a PC: D7 on the Digital Board, which pulls IOCS16 low, is a 74HCT125 (6 mA)
 res("10k", "SLOT_DRQ6", GND)
 for n in (3, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15): res("10k", "IRQ_PULL", "SLOT_IRQ%d" % n)
 part("JP1", "Jumper:SolderJumper_3_Bridged12", "IRQ pull: up / down", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm", {1: V5, 2: "IRQ_PULL", 3: GND}, "pull")

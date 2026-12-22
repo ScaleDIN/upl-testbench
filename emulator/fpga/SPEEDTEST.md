@@ -3,15 +3,15 @@
 Measures how long the Pi needs to reach the FPGA, before any adapter board is made. Nothing else is connected: the FPGA contains a
 pretend card. **Simulated only so far; `load.sh` and the wiring have not been tried.**
 
-You need: a Raspberry Pi 4, the Olimex iCE40HX8K-EVB, its 5 V supply (barrel plug, plus in the middle; check before plugging in),
-9 female-female jumper wires of 10 cm.
+You need: a Raspberry Pi 4, the Olimex iCE40HX8K-EVB, 11 female-female jumper wires of 10 cm. The Pi powers the board: GPIO1 pin 1 (+5 V) to
+Pi pin 2, GPIO1 pin 2 (ground) to Pi pin 6. Then leave the board's own power socket empty.
 
 ## Wiring (both switched off)
 Connector **PGM1** on the Olimex board, 10 pins, normal 2.54 mm spacing:
 
 | PGM1 pin | Signal | Raspberry Pi pin |
 |---|---|---|
-| 1 | 3.3 V | **leave open**: both boards have their own supply |
+| 1 | 3.3 V | **leave open**: the Olimex board makes its own |
 | 2 | ground | 20 |
 | 3 | attention | 16 (GPIO23, not used by the test) |
 | 4 | select, test | 26 (GPIO7, CE1) |

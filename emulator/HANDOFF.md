@@ -18,6 +18,9 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 3. Then stage 2, on the bench with a spare Digital Board 1078.2708, never first in the working UPL.
 
 ## Done
+- **The UPL's own video BIOS runs** (`--vbios`) and the screen goes through the simulated FPGA to a second display (`--screen upl`), identical
+  (2026-12-23). To save SPI time: skip screen memory reads that aren't followed by a write.
+- **Adapter compared with R&S's drawings** (Service Manual Vol. 2): slot X6, pin for pin.
 - **Adapter board rev A drawn** (2026-12-23): schematic, 4-layer board, order files, all made by `fpga/adapter/build.sh`. KiCad finds no errors. Not built.
 - **Speed test** for a Pi and a bare Olimex board: simulated only.
 - **BIOS and video BIOS saved** from the real UPL over GPIB, MD5 checked: `results/BIOS` (details in `fpga/README.md`).

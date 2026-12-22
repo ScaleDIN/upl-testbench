@@ -19,6 +19,10 @@ Changes made by hand in KiCad are overwritten by `build.sh`.
 ## Checked (2026-12-23)
 - KiCad's electrical and design rule checks: no errors, nothing unconnected, board = schematic. A few label overlaps are left.
 - Board = `design.py` = the FPGA pin file `../hx8k-evb.pcf` (made by `make_pcf.py`). The FPGA design reaches 103 to 108 MHz with these pins.
+- **R&S's own drawings** (Service Manual Vol. 2, 1078.2708.01S): slot X6 (sheet 2) agrees on all 98 pins; B5 is not connected there, B7 is -15 V.
+  The display chip uses SMEMR and SMEMW, and the SERPA decoder needs REFRESH high: both as drawn here. IRQ10 and DRQ6 come from one
+  SERPA pin through D7, always driven, so JP1 doesn't matter for them. D7 (74HCT125, 6 mA) also pulls IOCS16 low, so its pull-up is
+  1 k, not the 330 ohm of a PC.
 - Slot pinout: all 98 pins agree with KiCad's own ISA symbol. SN74LVC4245A pins and direction: agree with TI's data sheet.
 - Olimex header pins: from Olimex's own board file (Rev B1), balls the same in their schematic.
 - Slot, holes and outline: as measured on the original board.
