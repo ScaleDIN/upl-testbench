@@ -8,6 +8,7 @@ emulator and sends bus accesses over SPI; the FPGA runs the ISA cycles, watches 
 |---|---|
 | `isa_bridge.v` | the logic |
 | `top.v`, `hx8k-evb.pcf` | pins on the Olimex board. the pin file is made by `adapter/make_pcf.py` and belongs to that board |
+| `ANALYZER.md`, `analyzer/` | a logic analyzer that records the bus of the working UPL: logic, Pi program, riser with test headers |
 | `SPEEDTEST.md`, `speedtest.*`, `load.sh` | how fast is the Pi-FPGA link: test for a Pi and a bare Olimex board |
 | `tb.cpp` | test bench: a Pi, the board's SRAM, and a model of the Digital Board (SERPA, PERIF2) made from `../../SERPA_PERIF.md` |
 | `simlib.cpp`, `../fpga_link.py` | the simulation as a library, and the Pi's side of the SPI link |

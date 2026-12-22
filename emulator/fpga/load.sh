@@ -8,6 +8,8 @@ RESET=24 DONE=25
 if [ -n "$1" ]; then
     T=$(mktemp); cp "$1" "$T"; truncate -s 2M "$T"              # flashrom wants a file of the chip's size
     pinctrl set $RESET op dl                                    # hold the FPGA, so that it leaves the wires alone
+    # the FPGA, or the logic analyzer's program, may have put the flash chip to sleep: ABh wakes it
+    python3 -c 'import spidev; s = spidev.SpiDev(); s.open(0, 0); s.max_speed_hz = 1000000; s.xfer2([0xAB])'
     flashrom -p linux_spi:dev=/dev/spidev0.0,spispeed=8000 -w "$T" || { echo "Writing failed. Is the board on? Check the wires."; pinctrl set $RESET ip pu; rm "$T"; exit 1; }
     rm "$T"
 fi

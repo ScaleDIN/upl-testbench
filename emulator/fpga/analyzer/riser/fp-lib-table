@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "riser")(type "KiCad")(uri "${KIPRJMOD}/riser.pretty")(options "")(descr ""))
+)

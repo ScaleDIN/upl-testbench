@@ -5,17 +5,22 @@ Where the work stands, for picking it up in a new session. How it works: `README
 **Updated:** 2026-12-23 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
 
-**Committed and pushed** to `master` up to 5d5ea5a (2026-12-23); adapter rev B after that.
+**Committed and pushed** to `master` (2026-12-23): everything here, with adapter rev B and the logic analyzer.
 
 ## Next
-0. **Adapter rev B, waiting for parts.** Pi and Olimex board plug on face down; the user wants the Pi's USB and LAN sockets reachable (right edge, plenty of room there and
+0. **Logic analyzer for the bus of the working UPL: simulated and drawn (2026-12-23), nothing built.** How: `fpga/analyzer/README.md`; cables: `fpga/analyzer/WIRING.md`; why, and the bench plan:
+   `fpga/ANALYZER.md`. Next, for the user: measure the thickness of the cable's plug when it arrives (8.4 mm between the slots; room beside the riser and cable length are fine on the photos), compare a real 2x20 1.27 mm SMD header with the pads, then order the
+   two boards. When the parts are here: step 3 in `ANALYZER.md`. Ordered: HX8K, HX1K, iCE40-DIO, 4 ribbon cables. Still to buy: a 20-way and a 14-way 2.54 mm ribbon, a 5 V supply for the HX1K. Waiting for them: `fpga/SPEEDTEST.md`.
+   Tools: Yosys and nextpnr are pip packages (`yowasp-yosys`, `yowasp-nextpnr-ice40`), compiler `CXX="zig c++"` (fails now and then: run it again),
+   KiCad 10, `PYTHON=py`. The user's service manuals are a zip in `external/manuals`; slot and display are on PDF pages 15, 25, 26 and 39 of Service Manual Vol. 2.
+   **Adapter rev B, waiting for parts.** Pi and Olimex board plug on face down; the user wants the Pi's USB and LAN sockets reachable (right edge, plenty of room there and
    behind the adapter). Details, chosen parts and what to measure: `fpga/adapter/README.md`. **Don't order the adapter before:**
    a) the paper template fits the original board, the ISA socket and a Pi laid on it face down (Pi dimensions were typed in from memory);
    b) `fpga/SPEEDTEST.md` passes on the real boards;
    c) the gap of an Olimex header in its 1.27 mm socket is measured, its headers have no plastic wall, and the parts outside the openings are lower than the gap;
    d) the tall Pi header is measured: pins out of the frame by 2.3 mm or more, and the Pi's height, which sets the spacers.
    If a height is wrong: change `CUTS` in `place.py`, run `assign.py` only if a socket or an opening moved, then `PYTHON=py sh build.sh` (about 1.5 minutes).
-   The 40-way ribbon cables are no longer needed for it.
+   The adapter needs none of the four ribbon cables; the analyzer needs one.
 1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
    the VGA callbacks; profile again first.
 2. The FPGA logic is written and simulated (`fpga/README.md`). The firmware runs through it (`--fpga sim`).

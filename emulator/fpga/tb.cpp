@@ -135,9 +135,9 @@ struct Sram {
 
 // ---------------------------------------------------------------- the clock and the Pi
 static double sck_half = 32, miso_delay = 25; static deque<pair<double, bool>> mhist;
-static function<void()> every;
+static function<void()> every, probe;                             // probe: twice a clock, for analyzer/sim.cpp
 static void clk() {
-    d.p_clk.set<bool>(false); d.step(); now += 5; b.step(); ram.step(); d.p_clk.set<bool>(true); d.step(); now += 5; b.step(); ram.step();
+    d.p_clk.set<bool>(false); d.step(); now += 5; b.step(); ram.step(); if (probe) probe(); d.p_clk.set<bool>(true); d.step(); now += 5; b.step(); ram.step(); if (probe) probe();
     mhist.push_back({now, d.p_miso.get<bool>()}); while (mhist.size() > 2 && mhist[1].first < now - 200) mhist.pop_front();
     if (every) every();
 }
@@ -176,7 +176,8 @@ struct Pi {                                                       // the driver'
     void w16(int op, int v) { b1(op); b1(v); b1(v >> 8); }
 } pi;
 static void start() { d.p_rst.set<bool>(true); d.p_cs__n.set<bool>(true); d.p_iochrdy.set<bool>(true); run(200); d.p_rst.set<bool>(false); run(100); pi.raw.clear(); pi.o.clear(); pi.b1(RESET); pi.b1(0); pi.flush(); run(2000); }
-static void test(const char *name, function<void()> f) { int f0 = fails, c0 = checks; double t = now; f(); printf("%-5s %-58s %4d checks %8.1f us\n", fails == f0 ? "ok" : "FAIL", name, checks - c0, (now - t) / 1000); }
+static bool only_trace = false; static const char *skip = nullptr;   // --only-trace: just the replay; --skip TEXT: leave out tests with it in their name
+static void test(const char *name, function<void()> f) { if ((only_trace && strncmp(name, "replay", 6)) || (skip && strstr(name, skip))) return; int f0 = fails, c0 = checks; double t = now; f(); printf("%-5s %-58s %4d checks %8.1f us\n", fails == f0 ? "ok" : "FAIL", name, checks - c0, (now - t) / 1000); }
 
 static void replay(const char *path) {
     // ports.log of the emulator: "time R|W port size value @code", the SERPA/PERIF2 part of a real boot
@@ -200,7 +201,7 @@ static void replay(const char *path) {
 }
 
 int main(int c, char **v) {
-    const char *trace = nullptr; for (int i = 1; i < c; i++) { if (!strcmp(v[i], "--mhz")) sck_half = 500 / atof(v[++i]); else if (!strcmp(v[i], "--delay")) miso_delay = atof(v[++i]); else if (!strcmp(v[i], "--trace")) trace = v[++i]; }
+    const char *trace = nullptr; for (int i = 1; i < c; i++) { if (!strcmp(v[i], "--mhz")) sck_half = 500 / atof(v[++i]); else if (!strcmp(v[i], "--delay")) miso_delay = atof(v[++i]); else if (!strcmp(v[i], "--trace")) trace = v[++i]; else if (!strcmp(v[i], "--only-trace")) only_trace = true; else if (!strcmp(v[i], "--skip")) skip = v[++i]; }
     printf("SPI %.1f MHz, answer line %.0f ns late\n", 500 / sck_half, miso_delay); start();
     test("status after reset", [] { expect((pi.status() & 0xF7FF) == 0, "not idle"); });
     test("DSP link: 32-bit words out and back, both DSPs", [] {

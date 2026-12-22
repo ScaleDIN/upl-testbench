@@ -1,0 +1,71 @@
+# Olimex iCE40HX1K-EVB Rev B with iCE40-DIO. Made by signals.py
+set_io clk100 15
+set_io spi_sck 48     # PGM1 pin 9
+set_io spi_mosi 45    # PGM1 pin 8
+set_io spi_miso 46    # PGM1 pin 7
+set_io spi_cs_n 49    # PGM1 pin 10, shared with the flash chip
+set_io in[0] 1    # IO00, GPIO1 pin 5: IOR# / IOR#
+set_io in[1] 2    # IO01, GPIO1 pin 7: SA6 / SA16
+set_io in[2] 3    # IO02, GPIO1 pin 9: IOCS16# / BCLK
+set_io in[3] 4    # IO03, GPIO1 pin 11: DRQ6 / IRQ3
+set_io in[4] 7    # IO04, GPIO1 pin 13: SD9 / SA0
+set_io in[5] 8    # IO05, GPIO1 pin 15: SD11 / MEMCS16#
+set_io in[6] 9    # IO06, GPIO1 pin 17: SD13 / LA20
+set_io in[7] 10    # IO07, GPIO1 pin 19: SD15 / DRQ6
+set_io in[8] 12    # IO08, GPIO1 pin 21: SD5 / SMEMW#
+set_io in[9] 13    # IO09, GPIO1 pin 23: SD14 / DACK6#
+set_io in[10] 16    # IO10, GPIO1 pin 25: SD12 / IOCS16#
+set_io in[11] 18    # IO11, GPIO1 pin 27: SD10 / SBHE#
+set_io in[12] 19    # IO12, GPIO1 pin 29: SD8 / BALE
+set_io in[13] 20    # IO13, GPIO1 pin 31: DACK6# / TC
+set_io in[14] 21    # IO14, GPIO1 pin 33: SA1 / REFRESH#
+set_io in[15] 24    # IO15, GPIO1 pin 34: SA9 / SA17
+set_io in[16] 25    # IO16, GPIO1 pin 32: IOW# / IOW#
+set_io in[17] 26    # IO17, GPIO1 pin 30: SD6 / IRQ9
+set_io in[18] 27    # IO18, GPIO1 pin 28: SD2 / SD2
+set_io in[19] 28    # IO19, GPIO1 pin 26: SD0 / SD0
+set_io in[20] 29    # IO20, GPIO1 pin 24: SA13 / AEN
+set_io in[21] 30    # IO21, GPIO1 pin 22: SD4 / SMEMR#
+set_io in[22] 33    # IO22, GPIO1 pin 20: SA11 / SA18
+set_io in[23] 34    # IO23, GPIO1 pin 18: SA12 / SA19
+set_io in[24] 36    # IO24, GPIO1 pin 16: SA14 / IOCHRDY
+set_io in[25] 37    # IO25, GPIO1 pin 14: SD1 / SD1
+set_io in[26] 51    # IO26, GPIO1 pin 12: SD3 / SD3
+set_io in[27] 40    # IO27, GPIO1 pin 10: SD7 / RESETDRV
+set_io ram_a[0] 79
+set_io ram_a[1] 80
+set_io ram_a[2] 81
+set_io ram_a[3] 82
+set_io ram_a[4] 83
+set_io ram_a[5] 85
+set_io ram_a[6] 86
+set_io ram_a[7] 87
+set_io ram_a[8] 89
+set_io ram_a[9] 90
+set_io ram_a[10] 91
+set_io ram_a[11] 93
+set_io ram_a[12] 94
+set_io ram_a[13] 95
+set_io ram_a[14] 96
+set_io ram_a[15] 97
+set_io ram_a[16] 99
+set_io ram_a[17] 100
+set_io ram_dq[0] 62
+set_io ram_dq[1] 63
+set_io ram_dq[2] 64
+set_io ram_dq[3] 65
+set_io ram_dq[4] 66
+set_io ram_dq[5] 68
+set_io ram_dq[6] 69
+set_io ram_dq[7] 71
+set_io ram_dq[8] 72
+set_io ram_dq[9] 60
+set_io ram_dq[10] 59
+set_io ram_dq[11] 57
+set_io ram_dq[12] 56
+set_io ram_dq[13] 54
+set_io ram_dq[14] 53
+set_io ram_dq[15] 52
+set_io ram_cs_n 78
+set_io ram_oe_n 74
+set_io ram_we_n 73

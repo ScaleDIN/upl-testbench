@@ -91,7 +91,8 @@ signal. **Stage 1 (same day):** SCPI over a virtual COM2 works (`--tcp 5025`, th
 the real UPL's 4.9 s; one run), since `slicer.c` delivers the interrupts in C. **The fake BIOS must report an FPU** (equipment word bit 1), or the firmware emulates floating
 point in software; missing it made the FFT step 7x slower on the Pi. State and next steps: `emulator/HANDOFF.md`. Details: `emulator/README.md`. **FPGA side written and simulated (same day), `emulator/fpga/`:** ISA cycles, IRQ10 and
 DMA channel 6 for the Olimex iCE40HX8K-EVB; replays 421,237 recorded firmware accesses exactly and fits the chip. The firmware runs through it (`--fpga sim`), sweep
-and FFT right. No hardware yet. The beeper is the PC speaker (ports 42h, 43h, 61h), so on the CPU board, not on ISA.
+and FFT right. No hardware yet. **Logic analyzer for the real UPL's bus** (2026-12-23, `emulator/fpga/analyzer/`): FPGA logic and Pi program simulated, riser with
+test headers and cable board drawn in KiCad, nothing built. The two slots face each other, so a riser's lines change sides (row B in front at one end, at the back at the other). The beeper is the PC speaker (ports 42h, 43h, 61h), so on the CPU board, not on ISA.
 **BIOS copies saved** (`results/BIOS`): Cirrus CL-GD62x5 VGA BIOS 1.22B from C0000h, PhoenixBIOS 4.0 R6.0 (02/04/04) from F0000h. Always run it
 on a copy of `results/DISK`. Also found: the Analog Board has an EEPROM of its own holding its board number; a blank
 one makes the firmware ask for the number on the board's bar code label (**note that number down** when the case is open).

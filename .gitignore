@@ -48,3 +48,6 @@ __pycache__/
 /emulator/fpga/adapter/*.kicad_prl
 /emulator/fpga/adapter/fp-info-cache
 /emulator/fpga/adapter/*-backups/
+/emulator/fpga/analyzer/*/*.kicad_prl
+/emulator/fpga/analyzer/*/fp-info-cache
+/emulator/fpga/analyzer/*/*-backups/
