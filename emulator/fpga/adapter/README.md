@@ -68,6 +68,24 @@ A heatsink up to about 10 mm fits between Pi and adapter.
   (the FPGA's own clock goes through R10), but only possible before plugging the board on.
 - **B5, B7 and B9 (-5, -15, +12 V) are not connected.** The rings around the four chassis holes have no copper within 5 mm.
 
+## The 10-pin cable (J5 to PGM1)
+The only cable between the boards: the Pi's link to the FPGA, and how it writes the FPGA's flash chip. A straight ribbon, 2.54 mm IDC
+plugs, 8 to 10 cm, pin 1 to pin 1. The plug goes onto PGM1 from the back of the adapter through the opening, and the ribbon folds back through the
+same opening to J5. Not tried with real parts.
+
+| Pin | Signal | Raspberry Pi pin |
+|---|---|---|
+| 1 | 3.3 V of the Olimex board | not connected on the adapter |
+| 2 | ground | ground |
+| 3 | attention | 16 |
+| 4 | select, FPGA | 26 (JP2) |
+| 5 | FPGA started | 22 |
+| 6 | FPGA reset | 18 |
+| 7 | data to the Pi | 21 |
+| 8 | data from the Pi | 19, through 33 ohm |
+| 9 | clock | 23, through 33 ohm |
+| 10 | select, flash chip | 24 (JP3) |
+
 ## Solder jumpers
 | | As made | Other way |
 |---|---|---|

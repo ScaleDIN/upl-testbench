@@ -15,7 +15,8 @@ Separate guides:
 - **Equipment-specific control** (tests that also drive a particular unit over its own serial
   port): **[DCX2496_README.md](DCX2496_README.md)** (Behringer DCX2496 crossover),
   **[M51_README.md](M51_README.md)** (NAD M51 DAC).
-- **[Firmware emulator](emulator/README.md)**: the original firmware on a PC or Raspberry Pi, with
+- **[Replacing the CPU board with a Raspberry Pi](emulator/OVERVIEW.md)**: what it is, how far it is, and where to start.
+  Its parts: the [firmware emulator](emulator/README.md), the original firmware on a PC or Raspberry Pi, with
   [FPGA logic](emulator/fpga/README.md) for the UPL's bus and a [logic analyzer](emulator/fpga/analyzer/README.md)
   that records it ([wiring](emulator/fpga/analyzer/WIRING.md)). Simulated; nothing built yet.
 
@@ -933,6 +934,7 @@ for when that isn't available or you want a single member on stdout.)
 | top level | UPL control (`upl_capture.py`, `ser_in.py`), `rig.py` (measuring code the tests share), `plugin_host.py` (finds the plugins), `headline.py` and `compare.py` (one-line results and comparing runs), `preflight.py` (the check before long tests), `report.py` (results folders + reports), `upl_selftest.py`, `audio_tests.py`; DUT drivers and their tools (`dcx2496.py`, `nad_m51.py`, see the equipment guides) |
 | `webui/` | the web page for running everything here: `python -m webui --open`. [Guide](webui/README.md) |
 | `docs/` | the quick start page, made for GitHub Pages |
+| `emulator/` | the firmware emulator, and the FPGA logic and boards for replacing the CPU board. [Overview](emulator/OVERVIEW.md) |
 | `plugins/` | the tests, one folder per kind of device: each script drives the UPL (and usually a DUT) through a test and writes a results folder. [How they work and how to write one](plugins/README.md) |
 | `measurements/` | your own single-file tests |
 | `dut_specs/` | published figures to print beside the readings (`--dut-spec`) |

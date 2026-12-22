@@ -1,6 +1,6 @@
 # UPL firmware emulator (feasibility test)
 
-State and next steps: `HANDOFF.md`.
+What the whole project is: [OVERVIEW.md](OVERVIEW.md). State and next steps: `HANDOFF.md`.
 
 Runs the original `UPL_UI.EXE` 3.06 on a PC with **faked** measurement hardware, to find out whether a
 Raspberry Pi (or similar) plus an FPGA on the ISA slot could replace a dead CPU board. **It can't measure

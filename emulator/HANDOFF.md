@@ -1,6 +1,6 @@
 # Emulator handoff
 
-Where the work stands, for picking it up in a new session. How it works: `README.md` here. Hardware: `../SERPA_PERIF.md`.
+Where the work stands, for picking it up in a new session. The whole project on one page: `OVERVIEW.md`. How the emulator works: `README.md` here. Hardware: `../SERPA_PERIF.md`.
 
 **Updated:** 2026-12-23 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
