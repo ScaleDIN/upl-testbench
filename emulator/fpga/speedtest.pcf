@@ -1,0 +1,46 @@
+# Olimex iCE40HX8K-EVB Rev B1, connector PGM1
+set_io clk100 J3
+set_io sck  R11    # PGM1 pin 9
+set_io mosi P12    # PGM1 pin 8 (SDO)
+set_io miso P11    # PGM1 pin 7 (SDI)
+set_io cs_n T16    # PGM1 pin 4 (TxD)
+set_io attn L11    # PGM1 pin 3 (RxD)
+set_io led[0] M12
+set_io led[1] R16
+set_io ram_a[0]   N6   # PIO2_00
+set_io ram_a[1]   T1   # PIO2_01
+set_io ram_a[2]   P4   # PIO2_02
+set_io ram_a[3]   R2   # PIO2_03
+set_io ram_a[4]   N5   # PIO2_04
+set_io ram_a[5]   T2   # PIO2_05
+set_io ram_a[6]   P5   # PIO2_06
+set_io ram_a[7]   R3   # PIO2_07
+set_io ram_a[8]   R5   # PIO2_08
+set_io ram_a[9]   T3   # PIO2_09
+set_io ram_a[10]  R4   # PIO2_10
+set_io ram_a[11]  M7   # PIO2_11
+set_io ram_a[12]  N7   # PIO2_12
+set_io ram_a[13]  P6   # PIO2_13
+set_io ram_a[14]  M8   # PIO2_14
+set_io ram_a[15]  T5   # PIO2_15
+set_io ram_a[16]  R6   # PIO2_16
+set_io ram_a[17]  P8   # PIO2_17
+set_io ram_dq[0] T8
+set_io ram_dq[1] P7
+set_io ram_dq[2] N9
+set_io ram_dq[3] T9
+set_io ram_dq[4] M9
+set_io ram_dq[5] R9
+set_io ram_dq[6] K9
+set_io ram_dq[7] P9
+set_io ram_dq[8] R10
+set_io ram_dq[9] L10
+set_io ram_dq[10] P10
+set_io ram_dq[11] N10
+set_io ram_dq[12] T10
+set_io ram_dq[13] T11
+set_io ram_dq[14] T15
+set_io ram_dq[15] T14
+set_io ram_cs_n T6
+set_io ram_oe_n L9
+set_io ram_we_n T7

@@ -5,18 +5,21 @@ Where the work stands, for picking it up in a new session. How it works: `README
 **Updated:** 2026-12-22 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
 
-**Committed and pushed** to `master` (2026-12-22).
+**Committed and pushed** to `master` (2026-12-23).
 
 ## Next
 1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
    the VGA callbacks; profile again first.
 2. The FPGA logic is written and simulated (`fpga/README.md`). The firmware runs through it (`--fpga sim`).
-   With an Olimex board and a Pi: run `--fpga /dev/spidev0.0` (`SpiLink`, never tried)
-   and measure the SPI delay per read, before drawing an adapter board (what that needs: `fpga/README.md`). Without hardware left: mount a USB stick for `--adrive` by itself,
+   With an Olimex board and a Pi: run `fpga/SPEEDTEST.md` (simulated, never tried on hardware)
+   before ordering an adapter board. The board itself is drawn and checked in
+   KiCad: `fpga/adapter/README.md`. Without hardware left: mount a USB stick for `--adrive` by itself,
    a sound for `BEEP` (a Pi pin and a buzzer).
 3. Then stage 2, on the bench with a spare Digital Board 1078.2708, never first in the working UPL.
 
 ## Done
+- **Adapter board rev A drawn** (2026-12-23): schematic, 4-layer board, order files, all made by `fpga/adapter/build.sh`. KiCad finds no errors. Not built.
+- **Speed test** for a Pi and a bare Olimex board: simulated only.
 - **BIOS and video BIOS saved** from the real UPL over GPIB, MD5 checked: `results/BIOS` (details in `fpga/README.md`).
 - **`.BAS` macros run** (`--basic`): R&S's DOS drivers are loaded and run. `bench.py --basic` right, also with `--fpga sim`.
 - **Drive A: is a folder** (`--adrive`, for a USB stick): save, load, copy and MD5 checked. Beeps are logged.

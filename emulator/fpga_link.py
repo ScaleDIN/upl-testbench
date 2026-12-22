@@ -70,7 +70,7 @@ class Fpga:
     def __init__(self, bus, where):
         self.bus = bus; self.o = bytearray(); self.i = bytearray(); self.dma = None; self.irqs = {10}
         self.n = dict(reads=0, writes=0, transfers=0, bytes=0, dmas=0, dma_words=0, extra=0)
-        self.link = SimLink(bus.e) if where == "sim" else SpiLink(where)
+        self.link = SimLink(bus.e) if where == "sim" else SpiLink(where) if isinstance(where, str) else where
         self.o += bytes((RESET, 0)); self.flush(); s = self.status()
         if s & 0x3000: raise RuntimeError("FPGA not idle: status %04X" % s)
 

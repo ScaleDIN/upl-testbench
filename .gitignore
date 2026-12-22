@@ -43,3 +43,8 @@ __pycache__/
 
 # FPGA simulation and place-and-route output
 /emulator/fpga/build/
+/emulator/fpga/adapter/out/
+/emulator/fpga/adapter/order/
+/emulator/fpga/adapter/*.kicad_prl
+/emulator/fpga/adapter/fp-info-cache
+/emulator/fpga/adapter/*-backups/

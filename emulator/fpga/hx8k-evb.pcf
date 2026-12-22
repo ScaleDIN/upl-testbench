@@ -1,78 +1,113 @@
-# iCE40HX8K-EVB Rev B1. Balls read from Olimex's schematic; the choice of header pins is a proposal for the adapter card.
+# iCE40HX8K-EVB Rev B1 on the adapter board. Made by adapter/make_pcf.py: balls from Olimex's board file, header pins from adapter/design.py.
 set_io clk100 J3
-set_io sd[0]      C14  # PIO0_00
-set_io sd[1]      B15  # PIO0_01
-set_io sd[2]      D13  # PIO0_02
-set_io sd[3]      B14  # PIO0_03
-set_io sd[4]      C12  # PIO0_04
-set_io sd[5]      E11  # PIO0_05
-set_io sd[6]      C13  # PIO0_06
-set_io sd[7]      A16  # PIO0_07
-set_io sd[8]      A15  # PIO0_08
-set_io sd[9]      B13  # PIO0_09
-set_io sd[10]     E10  # PIO0_10
-set_io sd[11]     C11  # PIO0_11
-set_io sd[12]     D11  # PIO0_12
-set_io sd[13]     B12  # PIO0_13
-set_io sd[14]     B10  # PIO0_14
-set_io sd[15]     B11  # PIO0_15
-set_io sa[0]      C10  # PIO0_16
-set_io sa[1]      A10  # PIO0_17
-set_io sa[2]      A11  # PIO0_18
-set_io sa[3]      D10  # PIO0_19
-set_io sa[4]      C9   # PIO0_20
-set_io sa[5]      E9   # PIO0_21
-set_io sa[6]      D9   # PIO0_22
-set_io sa[7]      A9   # PIO0_23
-set_io sa[8]      F9   # PIO0_24
-set_io sa[9]      F7   # PIO0_26
-set_io sa[10]     B9   # PIO0_27
-set_io sa[11]     D8   # PIO0_28
-set_io sa[12]     B8   # PIO0_29
-set_io sa[13]     A7   # PIO0_30
-set_io sa[14]     C7   # PIO0_31
-set_io sa[15]     B7   # PIO0_32
-set_io sa[16]     B6   # PIO0_33
-set_io sa[17]     C6   # PIO0_34
-set_io sa[18]     D7   # PIO0_35
-set_io sa[19]     A6   # PIO0_36
-set_io sa[20]     D6   # PIO0_37
-set_io sa[21]     A5   # PIO0_38
-set_io sa[22]     B5   # PIO0_39
-set_io sa[23]     E6   # PIO0_40
-set_io sbhe_n     B4   # PIO0_41
-set_io bale       A2   # PIO0_42
-set_io aen        D5   # PIO0_43
-set_io ior_n      A1   # PIO0_44
-set_io iow_n      C5   # PIO0_45
-set_io memr_n     C4   # PIO0_46
-set_io memw_n     B3   # PIO0_47
-set_io sd_dir     D4   # PIO0_48
-set_io buf_oe_n   E5   # PIO0_49
-set_io iochrdy    D3   # PIO0_50
-set_io iocs16_n   C3   # PIO0_51
-set_io memcs16_n  R14  # PIO1_00
-set_io drq6       R15  # PIO1_01
-set_io dack6_n    P14  # PIO1_02
-set_io tc         P15  # PIO1_03
-set_io resetdrv   P16  # PIO1_04
-set_io bclk       M13  # PIO1_05
-set_io irq[0]     M14  # PIO1_06
-set_io irq[1]     L12  # PIO1_07
-set_io irq[2]     N16  # PIO1_08
-set_io irq[3]     L13  # PIO1_09
-set_io irq[4]     L14  # PIO1_10
-set_io irq[5]     K12  # PIO1_11
-set_io irq[6]     M16  # PIO1_12
-set_io irq[7]     J10  # PIO1_13
-set_io irq[8]     M15  # PIO1_14
-set_io irq[9]     J11  # PIO1_15
-set_io irq[10]    L16  # PIO1_16
-set_io spi_sck    K13  # PIO1_17
-set_io spi_cs_n   K14  # PIO1_18
-set_io spi_mosi   J15  # PIO1_19
-set_io spi_miso   K15  # PIO1_20
-set_io attn       K16  # PIO1_21
+set_io sd_rd      C14
+set_io sd[7]      B15
+set_io sd[6]      B7
+set_io sd[5]      D13
+set_io sd[4]      C7
+set_io sd[3]      B14
+set_io sd[2]      A7
+set_io sd[1]      C12
+set_io sd[0]      E11
+set_io aen        C13
+set_io memw_n     A16
+set_io sa[19]     A15
+set_io memr_n     B13
+set_io iow_n      E10
+set_io ior_n      C11
+set_io sa[18]     D11
+set_io sa[17]     E9
+set_io sa[16]     B12
+set_io sa[15]     C9
+set_io sa[14]     B10
+set_io sa[13]     D10
+set_io sa[12]     B11
+set_io sa[11]     A11
+set_io sa[10]     C10
+set_io sa[9]      A10
+set_io irq7       B6
+set_io irq6       C6
+set_io irq5       J10
+set_io irq4       D7
+set_io irq3       M16
+set_io irq9       A6
+set_io iochrdy    K12
+set_io sa[8]      D6
+set_io sa[7]      L14
+set_io sa[6]      A5
+set_io sa[5]      L13
+set_io sa[4]      B5
+set_io sa[3]      N16
+set_io sa[2]      E6
+set_io sa[1]      B4
+set_io sa[0]      A2
+set_io bclk       D5
+set_io tc         A1
+set_io bale       C5
+set_io sbhe_n     C4
+set_io sa[23]     B3
+set_io sa[22]     D4
+set_io sa[21]     E5
+set_io sa[20]     M15
+set_io dack6_n    J11
+set_io resetdrv   L16
+set_io memcs16_n  K13
+set_io iocs16_n   D15
+set_io irq10      K14
+set_io irq11      F12
+set_io irq12      J15
+set_io irq15      F14
+set_io irq14      K15
+set_io drq6       K16
+set_io sd[8]      J14
+set_io sd[9]      J12
+set_io sd[10]     J13
+set_io sd[11]     J16
+set_io sd[12]     H13
+set_io sd[13]     H11
+set_io sd[14]     H16
+set_io sd[15]     H14
+set_io buf_on     G16
+# PGM1, the same wires as in the speed test
+set_io spi_sck R11
+set_io spi_mosi P12
+set_io spi_miso P11
+set_io spi_cs_n T16
+set_io attn L11
+# unused ribbon wires, driven low as screens
+set_io guard[0] B8
+set_io guard[1] D8
+set_io guard[2] B9
+set_io guard[3] F7
+set_io guard[4] C8
+set_io guard[5] F9
+set_io guard[6] A9
+set_io guard[7] D9
+set_io guard[8] L12
+set_io guard[9] M14
+set_io guard[10] M13
+set_io guard[11] P16
+set_io guard[12] P15
+set_io guard[13] P14
+set_io guard[14] R15
+set_io guard[15] R14
+set_io guard[16] C3
+set_io guard[17] D3
+set_io guard[18] E14
+set_io guard[19] F11
+set_io guard[20] G12
+set_io guard[21] D16
+set_io guard[22] G13
+set_io guard[23] E16
+set_io guard[24] G14
+set_io guard[25] F15
+set_io guard[26] G11
+set_io guard[27] F16
+set_io guard[28] G10
+set_io guard[29] G15
+set_io guard[30] H12
+set_io led[0] M12
+set_io led[1] R16
 set_io ram_a[0]   N6   # PIO2_00
 set_io ram_a[1]   T1   # PIO2_01
 set_io ram_a[2]   P4   # PIO2_02
@@ -110,5 +145,3 @@ set_io ram_dq[15] T14
 set_io ram_cs_n T6
 set_io ram_oe_n L9
 set_io ram_we_n T7
-set_io led[0] M12
-set_io led[1] R16

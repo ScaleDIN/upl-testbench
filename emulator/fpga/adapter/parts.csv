@@ -1,0 +1,34 @@
+Quantity,Part,Footprint,Reference
+2,470u 10V,CP_Radial_D8.0mm_P3.50mm,C1 C2
+12,100n,C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14
+1,10u 10V,C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,C15
+1,1N4148W,D_SOD-123,D1
+1,LED green,LED_0805_2012Metric_Pad1.15x1.40mm_HandSolder,D2
+1,T4A 5x20 mm,Fuseholder_Clip-5x20mm_Littelfuse_111_Inline_P20.00x5.00mm_D1.05mm_Horizontal,F1
+1,ISA socket 98-pin,ISA_Socket_98,J1
+1,FPGA board EXT1,Header_2x20_P1.27mm,J2
+1,FPGA board EXT2,Header_2x20_P1.27mm,J3
+1,FPGA board EXT3,Header_2x20_P1.27mm,J4
+1,FPGA board PGM1,IDC-Header_2x05_P2.54mm_Vertical,J5
+1,Computer board (Pi header),IDC-Header_2x20_P2.54mm_Vertical,J6
+1,5 V for the computer board,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",J7
+1,"Buzzer 5 V, passive, 12 mm",Buzzer_12x9.5RM7.6,LS1
+2,MMBT3904,SOT-23,Q1 Q2
+9,33,R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,R1 R2 R3 R4 R5 R6 R7 R39 R40
+14,4k7,R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R36 R38
+4,1k,R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,R20 R21 R41 R42
+2,330,R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,R22 R23
+13,10k,R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R37
+2,8x10k SIP-9,R_Array_SIP9,RN1 RN2
+2,SN74LVC4245ADW,SOIC-24W_7.5x15.4mm_P1.27mm,U1 U2
+5,74AHCT541 (SO-20W),SOIC-20W_7.5x12.8mm_P1.27mm,U3 U4 U5 U6 U7
+2,SN74LVC541ADW,SOIC-20W_7.5x12.8mm_P1.27mm,U8 U9
+1,14.31818 MHz 5 V,Oscillator_DIP-14,X1
+1,"Fuse T 4 A, 5x20 mm",,for F1
+3,"Ribbon cable 40-way, 1.27 mm connectors, 10 cm, 1:1 (Olimex CABLE-40-40-10CM)",,J2-J4 to EXT1-EXT3
+1,"Ribbon cable 10-way, 2.54 mm IDC, about 6 cm",,J5 to PGM1
+1,"Ribbon cable 40-way, 2.54 mm IDC, about 6 cm",,J6 to the computer board
+4,Spacers M3 x 5 mm with screws,,FPGA board
+4,Spacers M2.5 x 5 mm with screws,,computer board
+1,Olimex iCE40HX8K-EVB,,
+1,Raspberry Pi 4 or one with the same header,,

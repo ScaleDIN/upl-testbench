@@ -774,6 +774,10 @@ The CPU board is the **least R&S‑proprietary part** and is replaceable from th
   IDE and video should all be disabled** (the FDC37C665 sits at the standard 3F0 floppy
   address, so an enabled module FDC would collide with it).
 
+  **Correction, 2026‑12‑22 (user):** a CPU board photo with an *empty* CompactFlash socket is someone else's. The user's own
+  board (2094.0954.00) has a card in the socket but **can't boot from it**; drive C: is the CompactFlash card in the IDE
+  adapter on the mainframe's ribbon cable. The module details above may come from the other board too: check them on this one.
+
   **Boot disk (answers longevity point 4, provisionally):** the module's CF socket is empty and
   the carrier has no IDE header, so the unit almost certainly boots from the mainframe's IDE disk.
   Confirm from the BIOS boot-device settings when photographing them.
@@ -857,7 +861,7 @@ firmware binary:
 | TMS320C31 DSP × 2 | Digital | standard TI | No on-board code: `A.OUT`/`B.OUT` are loaded from disk at boot (see architecture notes) | Obsolete but standard. |
 | Cirrus `GD6205` LCD/VGA, NI `TNT4882C` GPIB, SMC `FDC37C665` FDC, `MAX239` RS-232 | Digital | standard | No | Obsolete standard parts; used/NOS. |
 
-**No EPROM, PROM, flash, PAL or GAL appears in any R&S board's parts list.** Every piece of
+**No EPROM, PROM, flash, PAL or GAL appears in any R&S board's parts list.** **(Wrong for the Digital Board, photo 2026‑12‑22: D52, PLCC‑32, label "1078.2772.00 D52 01.00", next to the Cirrus chip, almost certainly the video BIOS. Copy in `results/BIOS`.)** Every piece of
 firmware — `UPL_UI.EXE`, the DSP images — lives on the hard disk, so the disk image covers it.
 The custom chips carry no firmware at all: there is nothing inside them to back up or reverse
 engineer, and nothing that would stop a donor chip working. Their risk is purely *supply*.
