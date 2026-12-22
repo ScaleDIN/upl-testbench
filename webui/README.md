@@ -48,6 +48,19 @@ probes which sample rates the DAC accepts, then runs `dac_test`), and `--probe-o
 everything. For a DAC with an S/PDIF or AES input instead of USB, leave **source → upl** — the UPL
 generates the digital stream itself.
 
+## Start with the device
+
+- **Device tiles** (USB DAC, S/PDIF DAC, preamp, phono stage, ADC, DCX2496, the UPL itself) open the
+  guided questions with everything that device implies already answered.
+- **Save setup** is on the last guided screen, in every form and on each checked AI step. Saved setups
+  appear under the tiles with **Run**, **Edit** and **Delete**. They're kept in `webui/setups.json`.
+- **Run again** on a past run repeats it with the same settings, including runs started from the
+  command line. Runs older than the results reports, and scripts since removed, don't offer it.
+- The current UPL connection is always used; setups don't store one. Audio devices are stored by name,
+  because Windows renumbers them: a setup won't run if its device isn't connected. A past run that
+  recorded only a number opens in the form so you can pick the device.
+- Long forms show the usual options; the rest are under **Advanced**.
+
 ## Not sure what to run? Ask your AI
 
 No API key, and nothing is sent anywhere: you copy a prompt into any AI and paste its reply back.
@@ -98,6 +111,7 @@ Two ways, both producing an ordinary `measurements/<name>.py`:
 - `server.py` — a small `http.server`: lists tests, runs the chosen one as a subprocess, streams
   stdout over Server-Sent Events, serves `results/` read-only, saves the connection. Refuses requests
   that don't come from this page, since it runs scripts.
+- `setups.py` — saved setups, finding an audio device by name, and reading a past run's command.
 - `ai.py` — the two AI prompts, and the check of the AI's plan.
 - `../graceful_stop.py` — how a script started here is stopped between instrument transfers.
 - `introspect.py` + `_introspect_boot.py` — read a script's `argparse` tree **without editing the

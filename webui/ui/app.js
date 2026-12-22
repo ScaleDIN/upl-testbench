@@ -65,7 +65,7 @@
   ['portsel', 'gpibaddr', 'portman', 'handshake'].forEach((id) => {
     const el = $(id); if (el) el.addEventListener('change', () => updateConn());
   });
-  $('rescan').onclick = async () => { $('rescan').disabled = true; await loadPorts(resolvePort()); $('rescan').disabled = false; };
+  $('rescan').onclick = async () => { $('rescan').disabled = true; delete AUDIO.in; delete AUDIO.out; fillAudio(); await loadPorts(resolvePort()); $('rescan').disabled = false; };
 
   async function loadConn() {
     let saved = '';
@@ -100,13 +100,15 @@
         const b = document.createElement('button');
         b.className = 't' + (t.spec.ok ? '' : ' err') + (CUR && CUR.id === t.id ? ' on' : '');
         b.innerHTML = K.esc(t.title) + (t.spec.ok ? '' : '<small>' + K.esc(t.spec.error || 'cannot load') + '</small>');
-        b.onclick = () => selectTest(t);
+        b.onclick = () => { selectTest(t); $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
         box.appendChild(b);
       }
     }
   }
 
   // ---------------------------------------------------------------- the form
+  const MAIN = new Set(['source', 'device', 'fs', 'bits', 'aes17', 'dry_run', 'vin', 'unbal', 'mono',
+    'dut', 'dut_port', 'dut_out', 'volume', 'preserve', 'wav', 'external', 'exclusive']);
   function selectTest(t) {
     CUR = t; CURSUB = null; renderTests();
     const fc = $('formcard'); fc.className = 'card form'; fc.innerHTML = '';
@@ -122,7 +124,15 @@
     if (globals.length) {
       const fs = document.createElement('fieldset');
       fs.innerHTML = '<legend>Options</legend>';
-      globals.forEach((o) => fs.appendChild(fieldRow(o)));
+      // a long list shows what you usually set; the rest folds away
+      const more = globals.length > 8 ? globals.filter((o) => !MAIN.has(o.dest) && !o.required && !o.positional) : [];
+      globals.filter((o) => !more.includes(o)).forEach((o) => fs.appendChild(fieldRow(o)));
+      if (more.length) {
+        const adv = document.createElement('details'); adv.className = 'adv';
+        adv.innerHTML = '<summary>Advanced (' + more.length + ')</summary>';
+        more.forEach((o) => adv.appendChild(fieldRow(o)));
+        fs.appendChild(adv);
+      }
       fc.appendChild(fs);
     }
 
@@ -158,9 +168,10 @@
     fc.insertAdjacentHTML('beforeend',
       '<div class="fld labelf"><label>Run label</label><input id="labelf" placeholder="names the results folder"></div>');
     const bar = document.createElement('div'); bar.className = 'runbar';
-    bar.innerHTML = '<button id="go">Run</button><span class="mut" id="goerr"></span>';
+    bar.innerHTML = '<button id="go">Run</button><span id="gosave"></span><span class="mut" id="goerr"></span>';
     fc.appendChild(bar);
     $('go').onclick = run;
+    saveSetupButton($('gosave'), () => ({ test: t.id, sub: CURSUB, args: collect(), label: $('labelf').value.trim() }));
     if (fc.querySelector('[data-audio]')) fillAudio();
   }
 
@@ -177,7 +188,10 @@
         list.map(([i, name, rate]) => '<option value="' + i + '">' + K.esc(i + ' — ' + name) + '</option>'));
       if (!list.length) opts.push('<option value="" disabled>no WASAPI ' + (isIn ? 'inputs' : 'outputs') + ' found</option>');
       sel.innerHTML = opts.join('');
-      sel.value = cur;
+      const named = sel.dataset.wantName;      // from a saved setup: its number may have changed
+      if (named) { const hit = list.filter(([i, n]) => n === named); sel.value = hit.length === 1 ? hit[0][0] : (hit.find(([i]) => String(i) === cur) || [''])[0]; }
+      else sel.value = cur;
+      delete sel.dataset.want; delete sel.dataset.wantName;
     });
   }
 
@@ -241,15 +255,15 @@
     const body = { test: CUR.id, sub: CURSUB, args: collect(), label: $('labelf') ? $('labelf').value.trim() : '' };
     const r = await jpost('/api/run', body);
     if (!r.ok) { $('goerr').textContent = (await r.json()).error || ('HTTP ' + r.status); return; }
-    openRun();
+    openRun(CUR.title + (CURSUB ? ' / ' + CURSUB : ''));
   }
 
-  function openRun() {
+  function openRun(title) {
     $('runcard').style.display = '';
     $('runout').textContent = '';
     $('reportframe').style.display = 'none'; $('reportlink').style.display = 'none'; $('explainbtn').style.display = 'none';
     $('runcard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    stream(CUR ? CUR.title + (CURSUB ? ' / ' + CURSUB : '') : '', 0);
+    stream(title, 0);
   }
 
   function setStatus(s) { K.pill('runstatus', s, s); $('runstatus').className = 'pill ' + s; $('runstatus').textContent = s; }
@@ -330,13 +344,81 @@
         const x = document.createElement('button'); x.className = 'hbtn'; x.textContent = 'Explain with AI';
         x.title = 'Copies this result as a prompt; paste it into any AI';
         x.onclick = () => explainRun(r.href, x); row.appendChild(x);
+        if (r.again) {
+          const g = document.createElement('button'); g.className = 'hbtn'; g.textContent = 'Run again';
+          // an audio device known only by its old number has to be picked again
+          const pick = r.again.args.device && !r.again.device_name;
+          g.title = pick ? 'Opens the form with the same settings, to pick the audio device' : 'Runs this test again with the same settings';
+          g.onclick = async () => {
+            if (pick) { openInForm(r.again.test, r.again.sub, Object.assign({}, r.again.args, { device: '' }), r.again.label); $('goerr').textContent = 'pick the audio device, then Run'; return; }
+            const err = await startRun(r.again); if (err) flash(g, err);
+          };
+          row.appendChild(g);
+        }
         box.appendChild(row);
       });
       if (!box.children.length) box.innerHTML = '<p class="mut">No runs yet.</p>';
     } catch (e) {}
   }
 
-  $('refreshruns').onclick = () => { loadTests(); loadRuns(); };
+  // ---------------------------------------------------------------- device tiles + saved setups
+  function flash(btn, text) { const was = btn.dataset.was || (btn.dataset.was = btn.textContent); btn.textContent = text; setTimeout(() => { btn.textContent = was; }, 3500); }
+  function button(box, text, fn, cls) { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = () => fn(b); box.appendChild(b); return b; }
+
+  async function loadStart() {
+    let d; try { d = await K.getJSON('/api/start'); } catch (e) { return; }
+    const tiles = $('tiles'); tiles.innerHTML = '';
+    d.tiles.forEach((t) => {
+      button(tiles, '', () => Guided.open(t.answers, t.label), 'gopt').innerHTML = '<b>' + K.esc(t.label) + '</b><span class="mut">' + K.esc(t.hint) + '</span>';
+    });
+    $('setupserr').textContent = d.error || '';
+    $('setupsbox').style.display = d.setups.length ? '' : 'none';
+    const box = $('setups'); box.innerHTML = '';
+    d.setups.forEach((s) => {
+      const t = TESTS.find((x) => x.id === s.test), row = document.createElement('div'); row.className = 'setup';
+      const what = [t ? t.title : s.test + ' (no longer there)', s.sub, s.args.fs && s.args.fs + ' Hz', s.device_name, s.args.dry_run && 'DRY RUN'].filter(Boolean).join(' · ');
+      row.innerHTML = '<div class="sd"><b>' + K.esc(s.name) + '</b><div class="mut">' + K.esc(what) + '</div>'
+        + (s.note ? '<div class="mut">' + K.esc(s.note) + '</div>' : '') + '</div>';
+      if (t) {
+        button(row, 'Run', async (b) => { const err = await startRun(Object.assign({}, s, { title: s.name, named: true })); if (err) flash(b, err); });
+        button(row, 'Edit', () => openInForm(s.test, s.sub, s.args, s.label, s.device_name), 'hbtn');
+      }
+      button(row, 'Delete', async () => {
+        if (!confirm('Delete the setup ' + s.name + '?')) return;
+        await jpost('/api/setups/delete', { name: s.name }); loadStart();
+      }, 'hbtn');
+      box.appendChild(row);
+    });
+  }
+
+  // "Save setup" -> a name box in its place -> saved. get() gives {test, sub, args, label, note}
+  window.saveSetupButton = (host, get) => {
+    const reset = () => { host.innerHTML = ''; host.className = ''; return button(host, 'Save setup', ask, 'hbtn'); };
+    const ask = () => {
+      host.innerHTML = ''; host.className = 'savebox';
+      const inp = document.createElement('input'); inp.placeholder = 'name, e.g. Dongle quick check'; inp.maxLength = 80; inp.setAttribute('aria-label', 'Setup name');
+      host.appendChild(inp);
+      const msg = document.createElement('span'); msg.className = 'mut';
+      const save = async (b) => {
+        b.disabled = true;
+        const cfg = Object.assign({}, get(), { name: inp.value });
+        try {
+          let r = await (await jpost('/api/setups/save', cfg)).json();
+          if (r.exists && confirm(r.error + ' Replace it?')) r = await (await jpost('/api/setups/save', Object.assign(cfg, { overwrite: true }))).json();
+          if (r.ok) { flash(reset(), 'Saved'); loadStart(); return; }
+          msg.textContent = r.error;
+        } catch (e) { msg.textContent = 'not saved'; }
+        b.disabled = false;
+      };
+      const ok = button(host, 'Save', save);
+      button(host, 'Cancel', reset, 'hbtn'); host.appendChild(msg);
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
+      inp.focus();
+    };
+    reset();
+  };
+
+  $('refreshruns').onclick = () => { loadTests().then(loadStart); loadRuns(); };
   $('wizbtn').onclick = () => { if (window.Wizard) Wizard.open(TESTS); };
   $('guidedbtn').onclick = () => { if (window.Guided) Guided.open(); };
 
@@ -349,23 +431,25 @@
 
   // launch a resolved {test, sub, args, label, title} (used by the guided builder)
   window.startRun = async (cfg) => {
-    const r = await jpost('/api/run', { test: cfg.test, sub: cfg.sub, args: cfg.args || {}, label: cfg.label || '' });
+    const r = await jpost('/api/run', { test: cfg.test, sub: cfg.sub, args: cfg.args || {}, label: cfg.label || '', device_name: cfg.device_name || '' });
     if (!r.ok) { try { return (await r.json()).error || ('HTTP ' + r.status); } catch (e) { return 'HTTP ' + r.status; } }
-    CUR = { id: cfg.test, title: cfg.title || cfg.test }; CURSUB = cfg.sub || null;
-    openRun();
+    const t = TESTS.find((x) => x.id === cfg.test), sub = cfg.sub && !cfg.named ? ' / ' + cfg.sub : '';
+    openRun((cfg.title || (t ? t.title : cfg.test)) + sub);
     return null;
   };
   // open the full form for a test, pre-filling some fields (so guided -> "tweak in form" works)
   window.hasTest = (id) => TESTS.some((x) => x.id === id && x.spec.ok);
   window.canDryRun = (id) => TESTS.some((x) => x.id === id && (x.spec.options || []).some((o) => o.dest === 'dry_run'));
-  window.openInForm = (id, sub, args, label) => {
+  window.openInForm = (id, sub, args, label, deviceName) => {
     const t = TESTS.find((x) => x.id === id); if (!t) return;
+    if (deviceName) { delete AUDIO.in; delete AUDIO.out; }     // look again: it may have just been plugged in
     selectTest(t);
     if (sub && $('subsel')) { $('subsel').value = sub; $('subsel').onchange(); }
-    Object.entries(args || {}).forEach(([k, v]) => { const el = $('f_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else { el.value = v; if (el.dataset.audio) el.dataset.want = v; } });
+    Object.entries(args || {}).forEach(([k, v]) => { const el = $('f_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else { el.value = v; if (el.dataset.audio) { el.dataset.want = v; if (deviceName) el.dataset.wantName = deviceName; } }
+      const adv = el.closest('details'); if (adv) adv.open = true; });
     if (label && $('labelf')) $('labelf').value = label;
     $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  loadConn(); loadTests(); loadRuns(); resume();
+  loadConn(); loadTests().then(loadStart); loadRuns(); resume();
 })();

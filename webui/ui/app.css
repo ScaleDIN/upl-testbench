@@ -55,6 +55,18 @@
 #runout .partial{color:var(--acc)}
 #askrow{margin-top:8px}
 
+/* device tiles + saved setups */
+#startcard{margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.tiles .gopt{margin:0;height:100%}
+.tiles .gopt b,.tiles .gopt span{display:block}
+.tiles .gopt span{font-size:12px;margin-top:2px}
+#setupsbox h3{margin:14px 0 4px}
+.setup{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:7px 0}
+.setup .sd{flex:1;min-width:14em}
+.savebox{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.adv>summary{cursor:pointer;color:var(--mut);padding:7px 0}
+
 /* AI prompts */
 #d-ai{margin-bottom:14px}
 #d-ai textarea,.modal textarea{width:100%;max-width:none;resize:vertical;background:var(--bg);color:var(--fg);

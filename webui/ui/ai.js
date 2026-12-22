@@ -66,6 +66,10 @@
         if (window.canDryRun(s.test)) btn('Dry run', () => go({ dry_run: true }), 'hbtn');
       }
       if (window.hasTest(s.test)) btn('Edit in form', () => window.openInForm(s.test, s.sub, s.args, s.label), 'hbtn');
+      if (!s.errors.length) {
+        const sv = document.createElement('span'); bar.appendChild(sv);
+        window.saveSetupButton(sv, () => ({ test: s.test, sub: s.sub, args: s.args, label: s.label, note: s.wiring }));
+      }
       bar.appendChild(msg); box.appendChild(el);
     });
     if (p.dropped) box.insertAdjacentHTML('beforeend', '<p class="mut">' + p.dropped + ' more steps were left out.</p>');

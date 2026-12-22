@@ -3,12 +3,13 @@
 (function () {
   const $ = K.$;
   const jpost = window.jpost || ((url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) }));
-  let answers = {}, order = [], AUDIO = null;
+  let answers = {}, order = [];
 
-  function open() {
-    answers = {}; order = [];
+  // start: answers already known (a device tile), title: that tile's name
+  function open(start, title) {
+    answers = Object.assign({}, start); order = [];
     const m = $('gmodal'); m.style.display = 'flex';
-    m.innerHTML = '<div class="sheet"><div class="bar"><h2 style="flex:1">Guided setup</h2>'
+    m.innerHTML = '<div class="sheet"><div class="bar"><h2 style="flex:1">' + K.esc(title || 'Guided setup') + '</h2>'
       + '<button class="hbtn" id="gclose">Close</button></div><div id="gbody"></div></div>';
     $('gclose').onclick = close;
     m.onclick = (e) => { if (e.target === m) close(); };
@@ -71,16 +72,9 @@
   function nextBtn(body, fn) { const n = document.createElement('button'); n.textContent = 'Next'; n.style.marginLeft = '8px'; n.onclick = fn; body.appendChild(n); }
   function msg(t) { if ($('gmsg')) $('gmsg').textContent = t; }
 
-  let AUDIO_IN = null;
   async function fillAudio(sel, isIn) {
-    let list;
-    if (isIn) {
-      if (!AUDIO_IN) { try { AUDIO_IN = (await K.getJSON('/api/audio-in', 22000)).inputs || []; } catch (e) { AUDIO_IN = []; } }
-      list = AUDIO_IN;
-    } else {
-      if (!AUDIO) { try { AUDIO = (await K.getJSON('/api/audio', 22000)).outputs || []; } catch (e) { AUDIO = []; } }
-      list = AUDIO;
-    }
+    let list = [];     // scanned each time: the device may have just been plugged in
+    try { const d = await K.getJSON(isIn ? '/api/audio-in' : '/api/audio', 22000); list = d.inputs || d.outputs || []; } catch (e) {}
     sel.innerHTML = '<option value="">(pick the ' + (isIn ? 'ADC input' : 'DAC output') + ')</option>'
       + list.map(([i, n]) => '<option value="' + i + '">' + K.esc(i + ' — ' + n) + '</option>').join('');
     if (!list.length) sel.innerHTML += '<option value="" disabled>no WASAPI ' + (isIn ? 'inputs' : 'outputs') + ' found</option>';
@@ -107,8 +101,10 @@
       + '<div class="fld"><label>Run label</label><input id="glabel" value="' + K.esc(p.label || '') + '"></div>'
       + '<div class="bar" style="margin-top:12px"><button id="grun">Run</button>'
       + '<button class="hbtn" id="gtweak">Tweak in full form</button>'
-      + '<button class="hbtn" id="gback">← Back</button><span class="mut" id="gmsg"></span></div>';
-    $('gback').onclick = back;
+      + '<span id="gsave"></span>'
+      + (order.length ? '<button class="hbtn" id="gback">← Back</button>' : '') + '<span class="mut" id="gmsg"></span></div>';
+    if ($('gback')) $('gback').onclick = back;
+    saveSetupButton($('gsave'), () => ({ test: p.test, sub: p.sub, args: p.args, note: p.wiring, label: $('glabel').value.trim() }));
     $('gtweak').onclick = () => { const label = $('glabel').value.trim(); close(); if (window.openInForm) openInForm(p.test, p.sub, p.args, label); };
     $('grun').onclick = async () => {
       $('grun').disabled = true;

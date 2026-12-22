@@ -35,6 +35,11 @@ described in this log in detail — see `README.md` for what each one does and h
 - New: `webui/ai.py`, copy-and-paste prompts for a test plan (JSON, checked against argparse) and for
   explaining a run. Its pitfalls and limits text is written by hand from this file; keep it in step.
 
+**Same day: device tiles, saved setups, "Run again"** (`webui/setups.py`; tiles in `guided.py`). Setups store the
+audio device by *name* and look up its number at each run (the Apple dongle was 11 in September; a stale
+number would send full-scale tones to another output). The server adds `device_name` to `run.json` for the
+same reason. Current state and what's untested: `webui/HANDOFF.md`, kept up to date after each part.
+
 ## Results folders and reports (2026‑09‑24)
 
 Every measurement script now writes **one folder per run**, `results/<test>/<label>_<YYYYMMDD-HHMMSS>/`,

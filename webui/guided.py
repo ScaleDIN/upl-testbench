@@ -13,6 +13,24 @@ Signal-path domains:
   ad  Analog  -> Digital (ADC)     -> no script yet (needs PC recording) -- offered, not run
 """
 
+# The start page's tiles: each opens the flow with the answers that device implies.
+TILES = [
+    {"label": "USB DAC or dongle", "hint": "this PC plays the tones into it",
+     "answers": {"domain": "da", "dac_conn": "usb"}},
+    {"label": "S/PDIF or AES DAC", "hint": "the UPL feeds it: coax, optical or XLR",
+     "answers": {"domain": "da", "dac_conn": "spdif"}},
+    {"label": "Preamp or line stage", "hint": "analog in and out; also buffers and EQs",
+     "answers": {"domain": "aa"}},
+    {"label": "Phono stage", "hint": "moving magnet: 5 mV in, checked against RIAA",
+     "answers": {"domain": "aa", "phono": True, "vin": "0.005"}},
+    {"label": "ADC or audio interface input", "hint": "this PC records what the UPL sends",
+     "answers": {"domain": "ad"}},
+    {"label": "Behringer DCX2496", "hint": "crossovers, limiter, gain and more",
+     "answers": {"domain": "dd", "dd_dev": "dcx"}},
+    {"label": "The UPL itself", "hint": "R&S factory selftest, a few minutes",
+     "answers": {"domain": "self"}},
+]
+
 RATES = [44100, 48000, 88200, 96000]
 
 DOMAINS = [
@@ -84,13 +102,19 @@ def nxt(answers):
         return _q("domain", "What do you want to test?", "Pick the DUT's signal path.", "choice", DOMAINS)
     d = a["domain"]
 
+    if d == "self":
+        return _plan("upl_selftest.py", None, {"preserve": True},
+                     "UPL factory selftest: every reading against R&S's limits. Your current setup is "
+                     "put back afterwards.", "selftest",
+                     wiring="Remove all cables from the UPL's front-panel generator and analyzer connectors.")
+
     if d == "ad":
         if "device" not in a:
             return _q("device_in", "Which PC input is the ADC?",
                       "The device's recording input (WASAPI). The UPL drives its analog input.",
                       "device_in")
         if "rates" not in a:
-            return _q("rates", "Which sample rates?", "The UCA202 does 44.1 and 48 kHz only.",
+            return _q("rates", "Which sample rates?", "Basic USB devices do 44.1 and 48 kHz only.",
                       "rates", RATES, [44100, 48000])
         if "bits" not in a:
             return _q("bits", "Record bit depth?", "", "choice", [
@@ -113,7 +137,7 @@ def nxt(answers):
                       "device")
         if "rates" not in a:
             return _q("rates", "Which sample rates?",
-                      "The UCA202 does 44.1 and 48 kHz only.", "rates", RATES, [44100, 48000])
+                      "Basic USB devices do 44.1 and 48 kHz only.", "rates", RATES, [44100, 48000])
         if "bits" not in a:
             return _q("bits", "Bit depth?", "", "choice", [
                 {"value": "16", "label": "16-bit", "hint": "CD, and basic USB codecs like the UCA202"},
@@ -181,6 +205,10 @@ def _plan_aa(a):
     if a.get("conn") == "rca":
         args["unbal"] = True
     sub = a["measurement"]
+    if a.get("phono"):
+        args["vmax"] = "0.2"                 # the clipping sweep's ceiling: ample for a phono input
+        if sub == "fr":
+            args["riaa"] = True
     summary = ("Test an analog DUT (%s wiring) at %s V in: %s." %
                ("RCA/BNC" if a.get("conn") == "rca" else "XLR", args["vin"], _mlabel("aa", sub)))
     return _plan("measurements/analog_test.py", sub, args, summary, "analog",
@@ -217,14 +245,18 @@ def _plan(test, sub, args, summary, label, wiring=""):
 
 def _preview(test, sub, args):
     parts = ["python", test]
+    late = ["--riaa"] if args.get("riaa") else []        # an option of `fr`, so it goes after it
     for k, v in args.items():
+        if k == "riaa":
+            continue
         flag = "--" + k.replace("_", "-")
         if v is True:
             parts.append(flag)
         else:
             parts += [flag, str(v)]
-    parts.append(sub)
-    return " ".join(parts)
+    if sub:
+        parts.append(sub)
+    return " ".join(parts + late)
 
 
 def handle_post(h, path, body):

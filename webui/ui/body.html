@@ -45,7 +45,14 @@
   </aside>
 
   <section class="work">
-    <details class="card" id="d-ai" open>
+    <section class="card" id="startcard">
+      <h2>What are you testing?</h2>
+      <div id="tiles" class="tiles"></div>
+      <div id="setupsbox" style="display:none"><h3>Your setups</h3><div id="setups"></div></div>
+      <div class="msg bad" id="setupserr"></div>
+    </section>
+
+    <details class="card" id="d-ai">
       <summary>Not sure what to run? Ask your AI</summary>
       <label class="ailbl" for="aiwant">What do you want to find out?</label>
       <textarea id="aiwant" rows="2" placeholder="e.g. Is my USB dongle as good as the Audio Science Review measurement? It's plugged into this PC."></textarea>

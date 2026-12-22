@@ -7,10 +7,14 @@ Routes
   GET  /                      the page (gzipped)
   GET  /api/tests             every test: id, title, group, and its argparse spec (ok or error)
   GET  /api/runs              past runs, newest first (from results/<test>/<run>/run.json)
+  GET  /api/start             the device tiles and the saved setups
+  POST /api/setups/save       {name, test, sub, args, label, note, overwrite?}
+  POST /api/setups/delete     {name}
   GET  /api/conn              saved connection (port/kind) + last-used label
   POST /api/conn              save connection
   POST /api/probe             upl_capture probe on the saved/posted port -> *IDN? reply
-  POST /api/run               start a run {test, sub, args, label}; 409 if one is active
+  POST /api/run               start a run {test, sub, args, label, device_name?}; 409 if one is active.
+                              device_name: use that audio device whatever its number is now
   GET  /api/run/status        the active (or last) run: status, lines offset, result href
   GET  /api/run/stream        Server-Sent Events: live stdout, then a 'done' event
   POST /api/run/stop          ask the run to stop after its current reading; {force: true} kills it
@@ -49,6 +53,7 @@ import introspect  # noqa: E402
 import devices  # noqa: E402
 import guided  # noqa: E402
 import ai  # noqa: E402
+import setups  # noqa: E402
 
 try:
     import wizard as wizard_mod  # noqa: E402
@@ -213,11 +218,12 @@ class Runner:
         self.result_href = None   # results-relative path to report.html, once known
         self.subs = []            # SSE queues
         self.stop_file = ""
+        self.device_name = ""
 
     def busy(self):
         return self.status == "running"
 
-    def start(self, argv, title):
+    def start(self, argv, title, device_name=""):
         with self.lock:
             if self.busy():
                 return False
@@ -229,6 +235,7 @@ class Runner:
             self.started = time.time()
             self.argv = argv
             self.title = title
+            self.device_name = device_name
             self.result_href = None
             self.subs = []
             self.stop_file = os.path.join(tempfile.gettempdir(),
@@ -267,6 +274,8 @@ class Runner:
         with self.lock:
             if not self.result_href:
                 self.result_href = _newest_result(self.started)
+            if self.device_name and self.result_href:
+                _record_device(self.result_href, self.device_name)
             self.status = ("interrupted" if self.stopping and code != 0 else "error" if code is None
                            else "complete" if code == 0 else "failed")
             self.ended = time.time()
@@ -330,6 +339,19 @@ class Runner:
                     "started": self.started, "lines": list(self.lines), "partial": self.partial,
                     "result_href": self.result_href,
                     "elapsed": round(end - self.started, 1) if self.started else 0}
+
+
+def _record_device(href, name):
+    """Add the audio device's name to run.json: its number alone doesn't identify it later."""
+    p = os.path.join(RESULTS, os.path.dirname(href), "run.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            r = json.load(f)
+        r["device_name"] = name
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(r, f, indent=2)
+    except (OSError, ValueError):
+        pass
 
 
 def _close_quietly(f):
@@ -407,10 +429,21 @@ def list_runs(limit=200):
         r["mtime"] = os.path.getmtime(os.path.join(dirpath, "run.json"))
         runs.append(r)
     runs.sort(key=lambda r: r.get("mtime", 0), reverse=True)
-    return runs[:limit]
+    runs = runs[:limit]
+    specs = {c["id"]: c["spec"] for c in catalogue() if c["spec"].get("ok")}
+    for r in runs:
+        r["again"] = setups.from_run(r, specs)
+    return runs
 
 
 # --------------------------------------------------------------------------- HTTP
+def _device_rows(test):
+    """The audio devices a test's --device counts: inputs for the ADC test, else outputs."""
+    if test.endswith("/adc_test.py"):
+        return devices.audio_in().get("inputs")
+    return devices.audio().get("outputs")
+
+
 PAGE = None  # set in main()
 LOCAL_ONLY = True  # set in main(): bound to loopback
 _PORTS = None  # the last port scan
@@ -484,6 +517,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"tests": catalogue(), "groups": GROUP_ORDER}); return
         if path == "/api/runs":
             self._send(200, {"runs": list_runs()}); return
+        if path == "/api/start":
+            try:
+                rows, err = setups.load(), ""
+            except ValueError:
+                rows, err = [], "webui/setups.json is damaged, so your setups can't be shown"
+            self._send(200, {"tiles": guided.TILES, "setups": rows, "error": err}); return
         if path == "/api/conn":
             self._send(200, load_state()); return
         if path == "/api/ports":
@@ -520,6 +559,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/run/input":
             ok = RUNNER.send(str(self._body().get("text", "")))
             self._send(200 if ok else 409, {"ok": ok}); return
+        if path == "/api/setups/save":
+            self._save_setup(self._body()); return
+        if path == "/api/setups/delete":
+            self._send(200, setups.delete(self._body().get("name"))); return
         if path.startswith("/api/ai/"):
             self._ai(path, self._body()); return
         if path.startswith("/api/guided/"):
@@ -541,14 +584,39 @@ class Handler(BaseHTTPRequestHandler):
             self._send(409, {"error": "a run is already in progress"}); return
         conn = load_state()
         args = dict(body.get("args") or {})
+        name = body.get("device_name") or ""
+        if args.get("device") not in (None, ""):
+            rows = _device_rows(cat["id"])
+            if name:
+                try:
+                    args["device"] = setups.resolve_device(args["device"], name, rows)
+                except ValueError as e:
+                    if not args.get("dry_run"):
+                        self._send(409, {"error": str(e)}); return
+            else:
+                name = setups.device_name(args["device"], rows)
+        else:
+            name = ""
         if body.get("label"):
             save_state({"label": body["label"]})
             if any(o["dest"] == "label" for o in cat["spec"].get("options", [])):
                 args["label"] = body["label"]
         argv = build_argv(cat, body.get("sub"), args, conn)
-        if not RUNNER.start(argv, cat["title"] + (" / " + body["sub"] if body.get("sub") else "")):
+        if not RUNNER.start(argv, cat["title"] + (" / " + body["sub"] if body.get("sub") else ""), name):
             self._send(409, {"error": "a run is already in progress"}); return
         self._send(200, {"ok": True})
+
+    def _save_setup(self, body):
+        cat = _catalog_index().get(body.get("test"))
+        subs = ((cat or {"spec": {}})["spec"].get("subcommands") or {}).get("choices") or {}
+        if not cat or (subs and body.get("sub") not in subs):
+            self._send(200, {"ok": False, "error": "that test no longer exists"}); return
+        dev = (body.get("args") or {}).get("device")
+        if dev not in (None, "") and not body.get("device_name"):
+            body["device_name"] = setups.device_name(dev, _device_rows(cat["id"]))
+            if not body["device_name"]:
+                self._send(200, {"ok": False, "error": "that audio device isn't connected"}); return
+        self._send(200, setups.save(body, body.get("overwrite") is True))
 
     def _ports(self):
         """Don't scan the bus under a running test: answer with the last scan."""
