@@ -1,5 +1,7 @@
 # UPL firmware emulator (feasibility test)
 
+**New here? [GUIDE.md](GUIDE.md): what it can do and how it works.** This page is the reference: options, results, details.
+
 What the whole project is: [OVERVIEW.md](OVERVIEW.md). State and next steps: `HANDOFF.md`.
 
 Runs the original `UPL_UI.EXE` 3.06 on a PC with **faked** measurement hardware, to find out whether a
@@ -52,7 +54,8 @@ knob work: picking channel 2 in the Channel menu switches the panel to Ch2.
 
 ## Open
 - The fake EEPROM is blank, so the firmware reports "A new and empty EEPROM on Analog Board has been detected!".
-- Not tried: GPIB, digital instruments (D48), zoom FFT, real timing, real DSP code. FFT levels are not scaled to volts.
+- Not tried: GPIB, zoom FFT, real timing, real DSP code. FFT levels are not scaled to volts. Digital instruments (D48) are refused: no B29 board.
+- THD, THD+N and DFD finish without a value, WAVEFORM hangs: `GUIDE.md`.
 - Options B1, B5 and B29 are missing from `*OPT?`: their boards aren't faked.
 - R&S's drivers (`STRINX`, `GRAPHX`...) aren't loaded.
 - A screenshot can catch a line half redrawn.

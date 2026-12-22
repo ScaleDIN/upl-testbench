@@ -29,7 +29,7 @@ flowchart LR
 
 | Part | What it is | Shown so far | Not shown | Guide |
 |---|---|---|---|---|
-| **Emulator** | runs `UPL_UI.EXE` 3.06 with faked measurement hardware | starts, draws the screen, buttons, knob and remote control work; on a Pi 4 a 10-point sweep takes 4.0 s (real UPL: 4.9 s) | anything with real hardware; many measurement functions | [README.md](README.md) |
+| **Emulator** | runs `UPL_UI.EXE` 3.06 with faked measurement hardware | starts, draws the screen, buttons, knob and remote control work; on a Pi 4 a 10-point sweep takes 4.0 s (real UPL: 4.9 s) | anything with real hardware; most measurement functions give no value | [GUIDE.md](GUIDE.md), [reference](README.md) |
 | **FPGA logic** | the ISA bus side | in simulation the firmware runs through it; 421,237 recorded accesses replayed exactly; fits the chip | real signals and timing | [fpga/README.md](fpga/README.md) |
 | **Speed test** | measures the link between a Pi and a bare FPGA board | simulated | a run on real boards | [fpga/SPEEDTEST.md](fpga/SPEEDTEST.md) |
 | **Adapter board**, rev B | carries the Pi and the FPGA board | drawn, KiCad's checks pass, agrees with R&S's drawings of the slot | heights, fit of the parts, heat | [fpga/adapter/README.md](fpga/adapter/README.md) |
@@ -46,7 +46,7 @@ You need Python, `gcc` and a **copy** of your own UPL's disk files; the firmware
     python emulator/bench.py --disk results/DISK
 
 It starts the firmware, runs a sweep and an FFT over remote control, checks the answers and prints the times. The readings
-come from a made-up signal. [README.md](README.md) shows how to get the screen and press buttons.
+come from a made-up signal. The [emulator guide](GUIDE.md) shows how to get the screen, press buttons and send commands.
 
 ## Order of the hardware work
 Each step can stop the next one, so don't order or connect ahead of it.

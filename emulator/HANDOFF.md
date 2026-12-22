@@ -1,6 +1,6 @@
 # Emulator handoff
 
-Where the work stands, for picking it up in a new session. The whole project on one page: `OVERVIEW.md`. How the emulator works: `README.md` here. Hardware: `../SERPA_PERIF.md`.
+Where the work stands, for picking it up in a new session. The whole project on one page: `OVERVIEW.md`. How the emulator works: `GUIDE.md`; options and details: `README.md`. Hardware: `../SERPA_PERIF.md`.
 
 **Updated:** 2026-12-23 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
@@ -54,8 +54,8 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 
 ## Known gaps
 - Macros: only three of R&S's tried; none that measures. No wildcards or other DOS programs.
-- The DSP programs don't run. `uplhw.py` fakes `DUAL_RMS`, the FFT, `GET_LEVEL` and `VEC_SQRT`/`VEC_QUAD`; other functions
-  (THD, THD+N, DFD, filters, waveform) are untested and will probably wait for ever for a result.
+- The DSP programs don't run. `uplhw.py` fakes `DUAL_RMS`, the FFT, `GET_LEVEL` and `VEC_SQRT`/`VEC_QUAD`; THD, THD+N
+  and DFD finish with "no value" (9.93e37), QPE gives 0, WAVEFORM hangs the remote link (tried 2026-12-23, table in `GUIDE.md`). Filters untested.
 - FFT levels aren't in volts. Channel 2 gets the same signal as channel 1. Zoom FFT and digital instruments not tried.
 - Remote control needs about 20 s after start; a client that connects earlier gets its replies late.
 - No GPIB. No fake boards for B1, B5, B29. The EEPROM is blank, so the start-up prompts get ENTER pressed for them.

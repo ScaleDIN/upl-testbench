@@ -16,7 +16,7 @@ Separate guides:
   port): **[DCX2496_README.md](DCX2496_README.md)** (Behringer DCX2496 crossover),
   **[M51_README.md](M51_README.md)** (NAD M51 DAC).
 - **[Replacing the CPU board with a Raspberry Pi](emulator/OVERVIEW.md)**: what it is, how far it is, and where to start.
-  Its parts: the [firmware emulator](emulator/README.md), the original firmware on a PC or Raspberry Pi, with
+  Its parts: the [firmware emulator](emulator/GUIDE.md), the original firmware on a PC or Raspberry Pi, with
   [FPGA logic](emulator/fpga/README.md) for the UPL's bus and a [logic analyzer](emulator/fpga/analyzer/README.md)
   that records it ([wiring](emulator/fpga/analyzer/WIRING.md)). Simulated; nothing built yet.
 
