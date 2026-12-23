@@ -44,7 +44,7 @@ Output: `emu.log`, `ports.log` (every I/O access), `ports_summary.txt`, `dsp.log
 | `bench.py` | speed test, see below |
 | `dosdrv.py` | loads DOS device drivers for `--basic` |
 | `fpga_link.py`, `fpga/` | the FPGA for a real ISA slot (simulated only) and the driver for it |
-| `slicer.c` | native hook that hands control back for the timer |
+| `slicer.c` | native hooks: hands control back for the timer, delivers interrupts |
 | `udis.py`, `c3xdis.py` | x86 and TMS320C3x listers used for the analysis |
 
 ## Works
@@ -89,8 +89,13 @@ Python. With it, each call is replaced by a real x87 instruction the first time 
 own DOS and BIOS stubs stop the CPU and go to Python. Python reads registers through `slicer.c` too, not unicorn's slow layer.
 Same DSP settings, screen, button and knob behaviour as before. The library is rebuilt by itself when `slicer.c` is newer.
 
-**What's left** (not profiled again): the CPU emulation, already C; DOS/BIOS calls, above all the clock (INT 1Ah) and the
-keyboard poll (INT 16h); VGA and port callbacks.
+**Clock and key poll in C: tried and undone** (2026-12-23). INT 1Ah functions 0, 2, 4 and INT 16h functions 1, 2, 11h, 12h, answered inside
+`slicer.c`, gave the same results in 6000 random calls but **made nothing faster:** the firmware makes these calls while it waits, so it
+just asked 3 to 4 times as often. Two runs each, PC made 6x slower: boot 35.5 s (without it 35.8), sweep 5.7 and 5.9 s (5.7 and 5.8),
+20 x `*IDN?` 0.33 s (0.21; cause not found, a shorter `--slice` didn't help). Not run on a Pi.
+
+**What's left:** the CPU emulation, already C, about half of the time on the PC (it includes the cost of calling Python); port callbacks
+11-15 %, timer and serial checks 8-14 %, VGA callbacks 7-8 %. Part of that is waiting too, so these shares are no forecast of a gain.
 
 ## How the firmware measures
 - START `DUAL_RMS` / `DUAL_SAMPLE` on DSP-B, wait for `C0_RMS_READY`, read `C0_MEASURE_VAL` (sum of squares), `_TIME`, `_LIN`.

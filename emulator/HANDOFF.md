@@ -22,8 +22,8 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
    d) the tall Pi header is measured: pins out of the frame by 2.3 mm or more, and the Pi's height, which sets the spacers.
    If a height is wrong: change `CUTS` in `place.py`, run `assign.py` only if a socket or an opening moved, then `PYTHON=py sh build.sh` (about 1.5 minutes).
    The adapter needs none of the four ribbon cables; the analyzer needs one.
-1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). If ever more is needed: INT 1Ah and INT 16h in C, then
-   the VGA callbacks; profile again first.
+1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). INT 1Ah and INT 16h in C were tried on
+   2026-12-23 and undone: no gain (idle polling, see `README.md`). If ever more is needed: port and VGA callbacks; first measure how much of their time is waiting.
 2. The FPGA logic is written and simulated (`fpga/README.md`). The firmware runs through it (`--fpga sim`).
    With an Olimex board and a Pi: run `fpga/SPEEDTEST.md` (simulated, never tried on hardware)
    before ordering an adapter board. The board itself is drawn and checked in
