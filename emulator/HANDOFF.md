@@ -8,7 +8,7 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 **Committed and pushed** to `master` (2026-12-23): everything here, with adapter rev B and the logic analyzer.
 
 ## Next
-0. **Logic analyzer for the bus of the working UPL: simulated and drawn (2026-12-23), nothing built.** How: `fpga/analyzer/README.md`; cables: `fpga/analyzer/WIRING.md`; why, and the bench plan:
+0. **Logic analyzer for the bus of the working UPL: simulated and drawn (2026-12-23), nothing built.** How: `fpga/analyzer/README.md`; building, cables, recordings: `BUILD.md`, `WIRING.md`, `RECORDING.md` there; why, and the bench plan:
    `fpga/ANALYZER.md`. Next, for the user: measure the thickness of the cable's plug when it arrives (8.4 mm between the slots; room beside the riser and cable length are fine on the photos), compare a real 2x20 1.27 mm SMD header with the pads, then order the
    two boards. When the parts are here: step 3 in `ANALYZER.md`. Ordered: HX8K, HX1K, iCE40-DIO, 4 ribbon cables. Still to buy: a 20-way and a 14-way 2.54 mm ribbon, a 5 V supply for the HX1K. Waiting for them: `fpga/SPEEDTEST.md`.
    Tools: Yosys and nextpnr are pip packages (`yowasp-yosys`, `yowasp-nextpnr-ice40`), compiler `CXX="zig c++"` (fails now and then: run it again),

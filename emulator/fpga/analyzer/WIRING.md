@@ -13,7 +13,8 @@ From the drawings; **nothing here has been tried on hardware yet.** What it is a
 | HX1K PGM1 | Raspberry Pi | 7 jumper wires, below |
 | 5 V supply | HX1K power socket | feeds the DIO too, through GPIO1. **One supply only:** not from the Pi as well |
 
-- **The 40-way ribbon can be plugged in backwards at both ends.** The coloured wire goes to pin 1, which is marked on both boards. The DIO's sockets
+- **The 40-way ribbon can be plugged in backwards at both ends.** The coloured wire goes to pin 1. Riser: right-hand end, upper row, seen from
+  the side with the parts (the printed mark there is only a thin line). Cable board: the end marked "1". The DIO's sockets
   (box headers) and those on the cable board are keyed.
 - Header A: SERPA, PERIF2, DMA. Header B: timing and display. All signals: `../ANALYZER.md`.
 - **In the UPL** the 40-way ribbon leaves the riser on one side, goes out past the CPU board's edge and up. The cable board then sits above or beside the

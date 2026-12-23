@@ -5,7 +5,9 @@ It only listens. Why, and where it connects: `../ANALYZER.md`. **Simulated and d
 
 | File | What |
 |---|---|
+| `BUILD.md` | ordering, soldering and testing the two boards; the headers' pins |
 | `WIRING.md` | which cable goes where, and what to check before the UPL is connected |
+| `RECORDING.md` | making a recording, reading it, and what to do if something is wrong |
 | `signals.py` | **the source of all connections**: slot contact, header pin, DIO channel, FPGA pin |
 | `analyzer.v`, `analyzer.pcf`, `analyzer.bin` | the FPGA's logic, its pins (made by `signals.py`), and the finished file for the board |
 | `analyzer.py` | the program on the Pi; reading a recording also works on a PC |
@@ -14,7 +16,7 @@ It only listens. Why, and where it connects: `../ANALYZER.md`. **Simulated and d
 | `boards.sh`, `boards.py`, `route.cpp` | `sh boards.sh riser`, `sh boards.sh cable` make them from it, with routing and KiCad's checks. Changes made by hand in KiCad are overwritten |
 
 ## Using it
-**Wiring, and the order for the first time: `WIRING.md`.**
+**Wiring, and the order for the first time: `WIRING.md`. More about recordings: `RECORDING.md`.**
 
     sudo sh ../load.sh analyzer.bin           BEFORE the DIO is connected: Olimex's demo drives two pins that the DIO drives too
     python3 analyzer.py check                 link, and the level of every line
@@ -68,7 +70,7 @@ Words stay in the SRAM until they are freed, so a damaged transfer is simply rep
 - 470 ohm (0603) in series with each of the 47 tapped lines, at most 14 mm sideways from its contact, so there is a short stub before it. The three +5 V lines and the grounds have
   wide copper on the front as well as the back. -5, -15 and +12 V go straight through, nothing routed within 0.7 mm of them on their layer.
 - **Header A is the one next to the key, header B the other.** They have no plastic wall, so the cable can be plugged in the wrong way round. The resistors
-  protect the bus from it, but the recording is nonsense: pin 1 has the mark, wire 1 of the cable is coloured.
+  protect the bus from it, but the recording is nonsense: pin 1 is at the right-hand end, upper row (its mark is only a thin line), wire 1 of the cable is coloured.
 - **Cable board:** 72 x 36 mm, 2 layers. JP1 (closed as made) feeds the DIO's input side with 5 V, which replaces the wire in the old plan.
 
 | Parts | |
