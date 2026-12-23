@@ -4,8 +4,9 @@ Board's. The slots face each other, so row B is in front at the upper edge and b
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from signals import HEADER, SLOT, BIT
-NAME, TITLE = "upl_riser", "UPL ISA riser with test headers for the logic analyzer"
-W, H, LAYERS = 134.5, 23.2, 6; TRACK, VIA, DRILL, GAP = 0.15, 0.5, 0.3, 0.15
+_g = globals().get; HEADS, LIB = _g("HEADS", "AB"), _g("LIB", "riser")      # ../riser_a runs this file with other values
+NAME, TITLE = "upl_" + LIB, _g("TITLE", "UPL ISA riser with test headers for the logic analyzer")
+W, H, LAYERS = 134.5, 23.2, _g("LAYERS", 6); TRACK, VIA, DRILL, GAP = 0.15, 0.5, 0.3, 0.15
 V5, V33, GND = "+5V", "+3V3", "GND"; FLAGS = ()
 C, P = {}, {}                            # parts; places: x, y, angle
 def part(ref, sym, value, fp, pins, place): C[ref] = dict(sym=sym, value=value, fp=fp, pins=pins); P[ref] = place
@@ -15,13 +16,14 @@ for p in slot: slot[p] += {"B3": "_1", "B29": "_2", "D16": "_3"}.get(p, "")     
 X1 = 131.98                              # contact 1
 def col(pin): return int(pin[1:]) + (34 if pin[0] in "CD" else 0)
 def x_of(c): return round(X1 - 2.54 * (c - 1), 3)
-part("J1", "upl:ISA_Slot_16bit", "to the CPU board", "riser:ISA_Edge_top", slot, (X1, 0, 0))
-part("J2", "upl:ISA_Slot_16bit", "to the Digital Board", "riser:ISA_Edge_bottom", slot, (X1, H, 0))
+part("J1", "upl:ISA_Slot_16bit", "to the CPU board", LIB + ":ISA_Edge_top", slot, (X1, 0, 0))
+part("J2", "upl:ISA_Slot_16bit", "to the Digital Board", LIB + ":ISA_Edge_bottom", slot, (X1, H, 0))
 where = {n: p for p, n in slot.items()}
-taps = sorted({n for h in "AB" for n in HEADER[h] if n}, key=lambda n: (col(where[n]), n))
-CY = H / 2; HX = {"A": x_of(39.25), "B": x_of(18.75)}      # middle of each header; the pins stand over the gaps between the lanes on the back
+taps = sorted({n for h in HEADS for n in HEADER[h] if n}, key=lambda n: (col(where[n]), n))
+CY = H / 2; HX = {h: x_of(c) for h, c in _g("HEADER_AT", {"A": 39.25, "B": 18.75}).items()}      # middle of each header; the pins stand over the gaps between the lanes on the back
 for h, ref in (("A", "J3"), ("B", "J4")):
-    part(ref, "Connector_Generic:Conn_02x20_Odd_Even", "header " + h, "riser:Header_2x20_P1.27mm_SMD", {i + 1: "T_" + n if n else GND for i, n in enumerate(HEADER[h])}, (HX[h], CY, 270))
+    if h not in HEADS: continue
+    part(ref, "Connector_Generic:Conn_02x20_Odd_Even", "header " + h, LIB + ":Header_2x20_P1.27mm_SMD", {i + 1: "T_" + n if n else GND for i, n in enumerate(HEADER[h])}, (HX[h], CY, 270))
 
 OFF = 0.64                               # the lanes on the back: this far left and right of the contact's middle
 # 470 ohm in series with every tapped line, each in the nearest free place on the front
@@ -39,7 +41,7 @@ if __name__ == "__main__": json.dump(assign(), open(_f, "w"), indent=0)
 place = json.load(open(_f))
 for i, n in enumerate(taps):
     x, y = place[n]; up = y < CY; bus_up = where[n][0] in "BD"
-    part("R%d" % (i + 1), "Device:R", "470", "riser:R_0603_tight", {1: n, 2: "T_" + n}, (x, y, 270 if bus_up else 90))
+    part("R%d" % (i + 1), "Device:R", "470", LIB + ":R_0603_tight", {1: n, 2: "T_" + n}, (x, y, 270 if bus_up else 90))
 
 # Every line: contact in front - short piece - via - lane on the back - contact behind. B and D: via at the top. A and C: at the bottom.
 LANES, VIAS = [], []                     # (net, layer, x1, y1, x2, y2, width), (net, x, y)
@@ -58,8 +60,8 @@ def edge(y, s):                          # one edge from left to right; s = +1: 
     k1, k2 = key; return [(0, y + 1.5 * s), (1.5, y), (k1 - 1.5, y), (k1, y + 1.5 * s), (k1, y + 6.1 * s), (k1 + 1.5, y + 7.6 * s), (k2 - 1.5, y + 7.6 * s), (k2, y + 6.1 * s), (k2, y + 1.5 * s), (k2 + 1.5, y), (W - 1.5, y), (W, y + 1.5 * s)]
 OUTLINE = edge(0, 1) + edge(H, -1)[::-1]
 FILL = (0.6, 7.95, W - 0.6, H - 7.95)    # ground on all layers, not between the contacts
-TEXT = [("UP=CPU", 108.6, 11.6, 0.9, 90), ("UP=CPU", 7.0, 11.6, 0.9, 90), ("<A", 55.3, 11.6, 1.2, 0), ("B>", 59.9, 11.6, 1.2, 0)]
+TEXT = _g("TEXT") or [("UP=CPU", 108.6, 11.6, 0.9, 90), ("UP=CPU", 7.0, 11.6, 0.9, 90), ("<A", 55.3, 11.6, 1.2, 0), ("B>", 59.9, 11.6, 1.2, 0)]
 # for the router: nothing between the contacts, nor near the key
 KEEP = [(0, 0, W, 7.4), (0, H - 7.4, W, H), (key[0] - 0.25, 0, key[1] + 0.25, 7.85), (key[0] - 0.25, H - 7.85, key[1] + 0.25, H)]
 SHEET = [("Upper edge: the CPU board's slot. Lower edge: the Digital Board's slot. All 98 contacts straight through.", 40, 30), ("Test headers (one cable, on A or on B)", 260, 30), ("470 ohm in series with every tapped line", 40, 200)]; PAPER = "A2"
-SCH = {"J1": (90, 105), "J2": (170, 105), "J3": (290, 70), "J4": (370, 70), **{"R%d" % (i + 1): (50 + i % 16 * 20, 225 + i // 16 * 42) for i in range(len(taps))}}
+SCH = {"J1": (90, 105), "J2": (170, 105), "J3": (290, 70), **({"J4": (370, 70)} if "B" in HEADS else {}), **{"R%d" % (i + 1): (50 + i % 16 * 20, 225 + i // 16 * 42) for i in range(len(taps))}}

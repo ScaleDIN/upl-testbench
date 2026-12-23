@@ -6,7 +6,7 @@ From the drawings; **nothing here has been tried on hardware yet.** What it is a
 
 | From | To | With |
 |---|---|---|
-| Riser, header **A or B** (one at a time) | cable board J1 "RISER" | 40-way ribbon, **1.27 mm**, 10 cm (Olimex CABLE-40-40-10CM) |
+| Riser, header **A or B** (one at a time; `riser_a/` only has A) | cable board J1 "RISER" | 40-way ribbon, **1.27 mm**, 10 cm (Olimex CABLE-40-40-10CM) |
 | Cable board J2 "DIO EXT2" | DIO EXT2 | 20-way ribbon, 2.54 mm, 15 cm or shorter |
 | Cable board J3 "DIO EXT1" | DIO EXT1 | 14-way ribbon, 2.54 mm, 15 cm or shorter |
 | DIO GPIO_In1 | HX1K GPIO1 | drawn as "IDC34R", so most likely it plugs straight in; if not, a 34-way ribbon, 2.54 mm |
@@ -14,7 +14,7 @@ From the drawings; **nothing here has been tried on hardware yet.** What it is a
 | 5 V supply | HX1K power socket | feeds the DIO too, through GPIO1. **One supply only:** not from the Pi as well |
 
 - **The 40-way ribbon can be plugged in backwards at both ends.** The coloured wire goes to pin 1. Riser: right-hand end, upper row, seen from
-  the side with the parts (the printed mark there is only a thin line). Cable board: the end marked "1". The DIO's sockets
+  the side with the parts (`<PIN 1` on the riser with one header; only a thin line on the other). Cable board: the end marked "1". The DIO's sockets
   (box headers) and those on the cable board are keyed.
 - Header A: SERPA, PERIF2, DMA. Header B: timing and display. All signals: `../ANALYZER.md`.
 - **In the UPL** the 40-way ribbon leaves the riser on one side, goes out past the CPU board's edge and up. The cable board then sits above or beside the

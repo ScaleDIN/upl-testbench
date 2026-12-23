@@ -12,7 +12,7 @@ It only listens. Why, and where it connects: `../ANALYZER.md`. **Simulated and d
 | `analyzer.v`, `analyzer.pcf`, `analyzer.bin` | the FPGA's logic, its pins (made by `signals.py`), and the finished file for the board |
 | `analyzer.py` | the program on the Pi; reading a recording also works on a PC |
 | `build.sh`, `sim.cpp`, `test.py` | simulation: `sh build.sh`; chip file: `sh build.sh fit` |
-| `riser/`, `cable/` | the two boards: KiCad 10 project, schematic, picture, order files. Source: `design.py` in each |
+| `riser_a/`, `riser/`, `cable/` | **the riser with header A only (4 layers, cheaper)**, the riser with headers A and B (6 layers), the cable board: KiCad 10 project, schematic, picture, order files. Source: `design.py` in each |
 | `boards.sh`, `boards.py`, `route.cpp` | `sh boards.sh riser`, `sh boards.sh cable` make them from it, with routing and KiCad's checks. Changes made by hand in KiCad are overwritten |
 
 ## Using it
@@ -63,7 +63,10 @@ Words stay in the SRAM until they are freed, so a damaged transfer is simply rep
 ![Riser, front](riser/upl_riser.png)
 
 - **Riser:** 134.5 x 23.2 mm, **6 layers**, 1.6 mm, tracks and gaps 0.15 mm, holes 0.3 mm. **Order it with gold contacts (ENIG or hard gold) and bevelled edges on
-  both long sides.** On four layers it could not be routed.
+  both long sides.** On four layers our router found no way for it.
+- **Riser with header A only (`riser_a/`): 4 layers**, 28 resistors, one header; size, order settings and way of plugging in are the same. It lacks header B's lines (IOCHRDY, MEMCS16#,
+  BCLK, the display's strobes ...), so two of the questions in `../ANALYZER.md` stay open or half open: the display, and exact bus timing. KiCad: nothing found.
+  The header is right of the key, pin 1 is printed. `design.py` there only changes a few values and runs `riser/design.py`.
 - **The slots face each other, so each line changes sides:** row B is in front at the CPU board's end and at the back at the Digital Board's end, as on
   bvksound's riser (checked: all 98 lines). Front = the side with the parts = towards the CPU board's left edge. "UP=CPU" is printed on it. Pin 1 is on the right.
 - **It can't connect wrongly:** turned left to right, the key stops it. Turned end over end it fits and is electrically the same, but the headers then face away from the open side.

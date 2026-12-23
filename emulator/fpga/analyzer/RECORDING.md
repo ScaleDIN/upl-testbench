@@ -10,7 +10,7 @@ Recording runs on the Pi and needs `python3-spidev`; reading a recording works o
 | Lasts | as long as you like; the Pi reads along | some milliseconds, until the memory is full |
 | Good for | what the firmware does, comparing with the emulator | the exact order of edges |
 
-Header **A** shows SERPA, PERIF2 and DMA. Header **B** shows timing and the display. Change the ribbon only with the UPL off, and add `--header B` to every
+Header **B** is only on the six-layer riser. Header **A** shows SERPA, PERIF2 and DMA. Header **B** shows timing and the display. Change the ribbon only with the UPL off, and add `--header B` to every
 command that records.
 
 ## First recording: the UPL starting up

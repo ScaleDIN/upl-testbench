@@ -1,5 +1,8 @@
 # Building the riser and the cable board
 
+**There are two risers; you need one.** `riser_a/` has header A only and **4 layers**, less than half the price: enough for SERPA, PERIF2, DMA, IRQ10 and the comparison
+with the emulator. `riser/` has headers A and B and 6 layers: also bus timing and display.
+
 **Neither board has been made yet.** This guide comes from the board files. Connecting everything afterwards: `WIRING.md`.
 
 ## Before ordering
@@ -8,24 +11,24 @@
    The header must be the upright kind without a plastic wall.
 
 ## Ordering
-| | Riser | Cable board |
-|---|---|---|
-| Files | `riser/upl_riser_gerbers.zip` | `cable/upl_cable_gerbers.zip` |
-| Size | 134.5 x 23.2 mm | 72 x 36 mm |
-| Layers | **6** | 2 |
-| Thickness | **1.6 mm**, or it doesn't fit the slots | 1.6 mm |
-| Narrowest track and gap | 0.15 mm | 0.2 mm |
-| Smallest hole / its ring | 0.3 / 0.5 mm | 0.3 / 0.6 mm |
-| Surface | gold: ENIG, or hard gold on the contacts | any |
-| Extra | **bevelled edges on both long sides** | none |
+| | Riser, header A | Riser, headers A and B | Cable board |
+|---|---|---|---|
+| Files | `riser_a/upl_riser_a_gerbers.zip` | `riser/upl_riser_gerbers.zip` | `cable/upl_cable_gerbers.zip` |
+| Layers | **4** | **6** | 2 |
+| Size | 134.5 x 23.2 mm | the same | 72 x 36 mm |
+| Thickness | **1.6 mm**, or it doesn't fit the slots | the same | 1.6 mm |
+| Narrowest track and gap | 0.15 mm | the same | 0.2 mm |
+| Smallest hole / its ring | 0.3 / 0.5 mm | the same | 0.3 / 0.6 mm |
+| Surface | gold: ENIG, or hard gold on the contacts | the same | any |
+| Extra | **bevelled edges on both long sides** | the same | none |
 
-The inner layers are In1 to In4, from front to back. Tell the maker that both long sides are edge connectors.
+The inner layers are In1, In2 (and In3, In4), from front to back. Tell the maker that both long sides are edge connectors.
 
 ## Parts
 | Board | Part | Pieces |
 |---|---|---|
-| Riser | resistor 470 ohm, 0603 (R1 to R47) | 47 |
-| Riser | pin header 2x20, 1.27 mm, SMD, upright (J3 = header A, J4 = header B) | 2 |
+| Riser | resistor 470 ohm, 0603 | 28 (header A only) or 47 |
+| Riser | pin header 2x20, 1.27 mm, SMD, upright (J3 = header A, J4 = header B) | 1 or 2 |
 | Cable board | pin header 2x20, 1.27 mm, through-hole (J1) | 1 |
 | Cable board | box header 2x10, 2.54 mm (J2) | 1 |
 | Cable board | box header 2x7, 2.54 mm (J3) | 1 |
@@ -35,7 +38,7 @@ JP1 on the cable board is closed as made. Leave it: it feeds the DIO's input sid
 
 ## Soldering
 - **Riser: resistors first, then the headers.** All parts are on the front. The resistors stand as close as 1.27 mm from each other; there is no room for
-  0805. All 47 are the same, and it doesn't matter which way round they are.
+  0805. They are all the same, and it doesn't matter which way round they are.
 - **Keep solder off the gold contacts.** Cover them with heat-proof tape.
 - Cable board: the notches of J2 and J3 go towards the edge with the "DIO" lettering, like the drawing on the board; pin 1 has the triangle.
 - Clean the flux off the riser, above all between the contacts and the header pins.
@@ -43,8 +46,9 @@ JP1 on the cable board is closed as made. Leave it: it feeds the DIO's input sid
 ## Which way round
 Look at the riser's front (the side with the parts) with the key **left** of the middle. Then the upper edge is the CPU board's:
 - Contact 1 is at the **right-hand** end. Upper edge, front: rows B and D; back: A and C. Lower edge: the other way round.
-- `<A` and `B>` are printed near the key: header A is left of it, header B right.
-- **Pin 1 of both headers is at the right-hand end, upper row.** Its mark is only a thin line, so add a dot of paint there.
+- Riser with one header: it is right of the key, with `A` beside it. With two: `<A` and `B>` are printed near the key, header A is left of it, header B right.
+- **Pin 1 of both headers is at the right-hand end, upper row.** The riser with one header has `<PIN 1` printed there;
+  on the other one the mark is only a thin line, so add a dot of paint.
 
 ## Test with a meter, before it goes near the UPL
 **Riser** (not plugged in):

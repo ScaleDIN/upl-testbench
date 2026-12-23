@@ -13,7 +13,8 @@ Replace the riser between the CPU board and the Digital Board by one with test c
   1.27 mm spacing fits there: its pads span 6.3 mm.
 - Put it on the side that has row B at the CPU board's end (the slots face each other, so at the other end the same side has row A), towards the CPU board's left edge: 14 mm to the edge, then open space for the cable.
 - **Room there (user's photos, measured against the slot's length, about 10 % accurate):** about 30 mm free between the CPU board's edge and the floppy ribbon
-  (opposite header B), more opposite header A. Below only flat parts. The standoffs are beyond the ends of the headers.
+  (opposite header B), more opposite header A. Below only flat parts. The standoffs are beyond the ends of the headers. The header of the riser with
+  header A only (`analyzer/riser_a`, 4 layers) sits about where header B is on the other one.
 - **Cable, 10 cm:** long enough. One cable, one side: out 14 mm, up about 20 mm past the CPU board's edge, about 6 cm left over. If its plug leads it off downwards it has to turn
   under the plug first: about 4 cm left. The cable board then sits above or beside the CPU board, on something insulating; the DIO, HX1K and Pi outside the case.
 - **470 ohm in series with every tapped line, as near to the contacts as they fit.** They keep a short in the cable, or a wrong setting of the DIO, from stopping the

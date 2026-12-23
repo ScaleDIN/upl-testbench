@@ -4,6 +4,7 @@ import json, math, os, sys, uuid
 HERE = os.path.dirname(os.path.abspath(__file__)); BOARD, STEP = sys.argv[1], sys.argv[2]; DIR = os.path.join(HERE, BOARD); OUT = os.path.join(HERE, "..", "build", BOARD); os.makedirs(OUT, exist_ok=True)
 sys.dont_write_bytecode = True; sys.path[:0] = [DIR, os.path.join(HERE, "..", "adapter")]
 import design as Dn
+RISER = BOARD.startswith("riser")
 from sexp import parse, dump, get, un, q
 F = lambda ext: os.path.join(DIR, Dn.NAME + ext); LIB = os.environ.get("KICAD_SHARE", "C:/Program Files/KiCad/10.0/share/kicad")
 NS = uuid.UUID("5f0a7e0e-3b0d-4c55-9a57-2f1f5f1c0a01"); uid = lambda *a: str(uuid.uuid5(NS, "/".join(map(str, a)))); OX, OY = 50, 50
@@ -64,7 +65,7 @@ def pcb():
         lib, name = c["fp"].split(":"); f = pcbnew.FootprintLoad(os.path.join(DIR, lib + ".pretty") if lib == BOARD else LIB + "/footprints/" + lib + ".pretty", name); assert f, c["fp"]
         f.SetFPID(pcbnew.LIB_ID(lib, name)); f.SetReference(ref); f.SetValue(c["value"]); f.SetPath(pcbnew.KIID_PATH("/" + uid("sym", ref))); x, y, a = Dn.P[ref]; b.Add(f); f.SetPosition(pt(x, y)); f.SetOrientationDegrees(a)
         pins = {str(k): v for k, v in c["pins"].items()}; f.Value().SetVisible(False)
-        if ref[0] in "RH" or BOARD == "riser": f.Reference().SetVisible(False)
+        if ref[0] in "RH" or RISER: f.Reference().SetVisible(False)
         if ref[0] == "H" or ref[:2] == "JP": f.SetExcludedFromBOM(True)
         t = f.Reference(); t.SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8))); t.SetTextThickness(mm(0.12))
         for p in f.Pads():
@@ -119,7 +120,7 @@ def check():
     want(on == {k: set(v) for k, v in Dn.NETS.items()}, "board connections = design.py")
     net = {x: n for n, s in on.items() for x in s}
     from signals import SLOT, HEADER, CHANNEL, DIO_PIN
-    if BOARD == "riser":
+    if RISER:
         want(all(net["J1", r + str(i + 1)] == net["J2", r + str(i + 1)] and net["J1", r + str(i + 1)].split("_")[0] == n for r in SLOT for i, n in enumerate(SLOT[r])), "98 contacts straight through, named as in signals.py")
         want(all({face["J1", p], face["J2", p]} == {"F.Cu", "B.Cu"} and (face["J1", p] == "F.Cu") == (p[0] in "BD") for p in Dn.slot), "each contact on opposite faces at the two ends")
         want(all(len(on[n]) == 2 for n in ("-5V", "-15V", "+12V")), "-5 V, -15 V, +12 V: only straight through")
@@ -134,7 +135,7 @@ def check():
         R = {}
         for r in Dn.C:
             if r[0] == "R": R[net[r, "2"]] = net[r, "1"]
-        want(all(R.get(net["J3" if h == "A" else "J4", str(i + 1)]) == n if n else net["J3" if h == "A" else "J4", str(i + 1)] == "GND" for h in "AB" for i, n in enumerate(HEADER[h])), "every header pin: ground, or its line through its own 470 ohm")
+        want(all(R.get(net["J3" if h == "A" else "J4", str(i + 1)]) == n if n else net["J3" if h == "A" else "J4", str(i + 1)] == "GND" for h in Dn.HEADS for i, n in enumerate(HEADER[h])), "every header pin: ground, or its line through its own 470 ohm")
         far = [math.hypot(0, abs(Dn.P[r][0] - Dn.x_of(Dn.col(Dn.where[c["pins"][1]])))) for r, c in Dn.C.items() if r[0] == "R"]; print("      %d resistors, sideways from their contact: %.1f mm at most, %d over 5 mm" % (len(far), max(far), sum(f > 5 for f in far)))
     else:
         want(all(net["J1", str(p)] == net["J2" if DIO_PIN[c][0] == "EXT2" else "J3", str(DIO_PIN[c][1])] for p, c in CHANNEL.items()), "cable pin to DIO channel as in signals.py")

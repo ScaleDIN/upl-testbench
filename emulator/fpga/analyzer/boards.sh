@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh boards.sh riser    sh boards.sh cable    makes a board from its design.py, routes it and runs KiCad's checks. Needs KiCad 10, scipy, a C++ compiler.
+# sh boards.sh riser    sh boards.sh riser_a    sh boards.sh cable    makes a board from its design.py, routes it and runs KiCad's checks. Needs KiCad 10, scipy, a C++ compiler.
 set -e
 cd "$(dirname "$0")"; B=$1; O=../build/$B; mkdir -p "$O/order"
 KB=${KICAD_BIN:-"/c/Program Files/KiCad/10.0/bin"}; PY=${PYTHON:-python3}; CLI="$KB/kicad-cli"
@@ -16,9 +16,9 @@ for k in 1 2 3 4 5 6 0; do [ $k = 0 ] && exit 1; [ -f $O/t$k.ok.txt ] && break; 
 "$KB/python" boards.py $B finish
 "$CLI" pcb drc $N.kicad_pcb -o $O/drc.json --format json --severity-all --schematic-parity > /dev/null
 "$PY" boards.py $B check
-rm -f $O/order/*; IN=$([ $B = riser ] && echo ,In1.Cu,In2.Cu,In3.Cu,In4.Cu || true)
+rm -f $O/order/*; IN=$("$PY" -c "import sys; sys.path.insert(0, '$B'); import design as d; print(''.join(',In%d.Cu' % i for i in range(1, d.LAYERS - 1)))" | tr -d '\r')
 "$CLI" pcb export gerbers $N.kicad_pcb -o $O/order/ --layers F.Cu$IN,B.Cu,F.Mask,B.Mask,F.SilkS,F.Paste,Edge.Cuts --no-protel-ext --subtract-soldermask > /dev/null
 "$CLI" pcb export drill $N.kicad_pcb -o $O/order/ --format excellon --excellon-separate-th > /dev/null
 "$PY" boards.py $B zip
 "$CLI" sch export pdf $N.kicad_sch -o ${N}_schematic.pdf > /dev/null
-"$CLI" pcb render $N.kicad_pcb -o $N.png --width 1800 $([ $B = riser ] && echo --height 420 --zoom 4 || echo --height 950) --side top > /dev/null
+"$CLI" pcb render $N.kicad_pcb -o $N.png --width 1800 $([ $B != cable ] && echo --height 420 --zoom 4 || echo --height 950) --side top > /dev/null
