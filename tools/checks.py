@@ -38,6 +38,7 @@ DRY = [
     ("DCX2496", ["plugins/analog/analog_test.py", "--dry-run", "--dut", "dcx", "all"], (0,)),
     ("ADC", ["plugins/adc/adc_test.py", "--dry-run", "all"], (0,)),
     # the made-up readings are out of tolerance, which this script reports with exit code 1
+    ("THD warm-up log", ["tools/thd_warmup.py", "--dry-run", "--minutes", "90", "--every", "600"], (0,)),
     ("UPL selftest", ["upl_selftest.py", "--dry-run"], (1,)),
 ]
 

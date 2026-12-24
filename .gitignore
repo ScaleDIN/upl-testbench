@@ -51,3 +51,9 @@ __pycache__/
 /emulator/fpga/analyzer/*/*.kicad_prl
 /emulator/fpga/analyzer/*/fp-info-cache
 /emulator/fpga/analyzer/*/*-backups/
+
+# THD source boards: check reports and unzipped order files
+/thd_source/pcb/build/
+/thd_source/pcb/*/*.kicad_prl
+/thd_source/pcb/*/*-backups/
+/thd_source/pcb/*/fp-info-cache

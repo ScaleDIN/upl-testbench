@@ -354,6 +354,31 @@ significant digits, while an EXPort file has only the 4 digits shown on the disp
 
 See **[SELFTEST_README.md](SELFTEST_README.md)** — `upl_selftest.py`, fully documented there.
 
+### Distortion while warming up (`tools/thd_warmup.py`)
+
+Logs the UPL's own THD at 5 V from a cold start, to find a fault that goes away by itself. Written for one that read −95 dB
+one evening and −121 dB two hours later.
+
+1. Switch the UPL off and let it cool, ideally overnight. Disconnect everything from its generator outputs: they carry up to 5 V.
+2. Start the script, then switch the UPL on. The script waits up to 12 hours for it.
+
+```bash
+python tools/thd_warmup.py --port GPIB0::20::INSTR
+```
+
+It runs for two hours (`--minutes`) in the internal loopback. In the first hour (`--still`) it switches nothing, so a relay contact can't be cleaned by
+accident. After that it alternates between 5 V balanced, 2.5 V unbalanced and 2 V balanced. Both analyzer channels are read all the time.
+The end of the report says what the pattern points to:
+
+| Pattern | Points to |
+|---|---|
+| Clears during the first hour | warm-up |
+| Clears when the switching starts | a relay contact |
+| One analyzer channel only | that channel's path, not the generator's amplifiers |
+| Both channels | the generator |
+
+Ctrl-C ends it early and still writes the report. Your setup is saved first and put back. `--dry-run` shows it with a simulated fault.
+
 ## Tests for any device
 
 These work on any DUT: the device is whatever sits between the signal source and the UPL's
@@ -937,6 +962,7 @@ for when that isn't available or you want a single member on stdout.)
 | `emulator/` | the firmware emulator, and the FPGA logic and boards for replacing the CPU board. [Overview](emulator/OVERVIEW.md) |
 | `plugins/` | the tests, one folder per kind of device: each script drives the UPL (and usually a DUT) through a test and writes a results folder. [How they work and how to write one](plugins/README.md) |
 | `measurements/` | your own single-file tests |
+| `thd_source/` | a passive 1 kHz filter and notch to tell the UPL's generator distortion from its analyzer's. Design only, not built. [Design and tests](thd_source/README.md) |
 | `dut_specs/` | published figures to print beside the readings (`--dut-spec`) |
 | `tools/` | utilities: disk/file backup, SNDFILE batch transfer, LZH extraction, test-signal generator |
 | `external/`, `DISK1/`, `DISK2/` | third-party files (manuals, app notes, UPA‑CD, B23 data, firmware disks, DUT docs), **git-ignored** except a README in each saying what goes there |

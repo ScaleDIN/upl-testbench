@@ -109,10 +109,20 @@ the noise. Another owner's UPL shows −132.4 with what looks like its own gener
 generator 1 to analyzer 1 reads the same** (−122.8/−122.1, loopback −122.6 in between; d2 −124, d3 −132), so the loopback isn't the limit. Open: generator or
 analyzer; needs an external low-distortion oscillator. The analyzer's 6 and 18 V ranges alone cost 6 dB (2 V: −116/−115).
 **Above ~3 V the generator side distorts:** 3 V −112, **4 V −97, 5 V −95 dB** (nearly all d3), the same on the 6, 10 and 18 V ranges, over cable and loopback, and with the
-standard generator (−95.6). So most likely the shared output stage; not known whether that is normal for a UPL. Until then THD readings below about −95 dB
+standard generator (−95.6). Taken for the shared output stage at first (but see below: analyzer 1's input fits as well); not known whether that is normal for a UPL. Until then THD readings below about −95 dB
 aren't the DUT's when the generator is above 3 V. **Scope on the output (HDO6034,
 10x probe, 250 MS/s, no analyzer connected): no oscillation**: 50 kHz to 125 MHz looks the same at 3 V, 5 V and muted (about 20 mV rms, mostly pickup and scope noise), and doesn't change with
 the phase of the sine; anything below about 1 mV would be missed. Next: another owner's 5 V reading.
+**Not normal (data sheet p.16/17, 2026‑12‑25):** B1 THD at 1 kHz is typ. < −120 dB from 1 to 10 V, guaranteed < −105; generator + analyzer < −110, typ. 3 dB less
+above 3.5 V. So −95 dB at 5 V was not normal. `thd_source/` has a passive 1 kHz filter and a twin-T notch to separate generator from analyzer (**calculated, not built**; KiCad boards with on-board XLRs in `thd_source/pcb/`); the notch alone settles the 5 V question.
+**Where it would be:** B1 and the standard generator meet at relay K240 on the Analog Unit (1078.2908.01 S, sheet 16), then share the level control (N63) and the output amplifiers V1 (sheet 28) and V2 (sheet 27), one per
+balanced leg, feeding both output channels. Suspects by age, not measured: 100 µF electrolytics C484–C486 (V1), C490–C492 (V2). V1/V2 gain switching (K301, K302: −12/−6/0/+6 dB) is on `GENERATOR.7`, only in the
+other scan (`Bart_s Version/…Serv_Vol_2.pdf.pdf`, p. 125; numbered 26 there). V2 just inverts V1's output. Drawings: `external/manuals/UPL-2026….zip`, `03-Analog Unit/Schaltplan.pdf`.
+**But analyzer 1's input is as much a suspect.** All the bad readings were on analyzer 1, and they followed the total voltage, not each amplifier's swing: UNBAL 2.8 V (V1 at 2.8 V) was clean, BAL 4 V (V1 and V2 at 2 V) was bad.
+The same −95 on the 6, 10 and 18 V ranges puts it before the input divider's taps. Candidates: input relays K3, K6 (sheet 2), or the generator's K101, K105, all in series with the signal. Readings minutes apart, so not proof.
+**`tools/thd_warmup.py`** logs both analyzer channels from a cold start: one channel bad = its input path, both = generator; an hour without switching separates warm-up from a contact. Short live run fine, cold start not done yet.
+**Not there two hours later (2026‑12‑25, 01:40, UPL left on, GPIB, loopback `GEN2`, same commands):** 5 V reads −121 dB B1 and −108 standard, BAL and UNB, on the 6, 10 and 18 V ranges; d3 at 5 V −130 (was −95.7). So intermittent (warm-up?), or
+caused by something connected or by the UPL's state then; not cleared by a power cycle. Next: THD at 5 V from a cold start. Check 5 V loopback THD at the start of a session. `SOUR:VOLT:RANG:AUTO OFF` turns B1 off (`111`). Data: `results/generator_fault/`.
 
 **Behringer UCA202, DAC and ADC (2026‑12‑24, GPIB, 16 bit, 44.1/48k).** DAC: 1.24/1.22 V at 0 dBFS, THD+N −81/−79 dB at −1 dBFS, DR 94/91 dB A, DC 2–4 mV.
 ADC (line in, 0.9 V = −3 dBFS, full scale ≈ 1.28 V): FR −0.3 dB at 20 kHz, −0.15 at 20 Hz; L−R 0.14 dB; crosstalk −106 dB; THD −88 dB;
