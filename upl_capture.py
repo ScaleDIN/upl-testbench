@@ -148,8 +148,8 @@ class UPLGPIB:
 
     @guarded
     def __init__(self, resource, timeout=10.0):
-        import pyvisa
-        self.inst = pyvisa.ResourceManager().open_resource(resource)
+        from pc_devices import visa_manager
+        self.inst = visa_manager().open_resource(resource)
         self.inst.write_termination = "\n"
         self.inst.read_termination = "\n"
         self.inst.timeout = int(timeout * 1000)

@@ -3,22 +3,24 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-22 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
+**Updated:** 2026-12-24 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
 Quick start page: https://scaledin.github.io/upl-testbench/
 
 ## Next: try it on the real UPL
-Everything below was checked with dry runs, old results and the browser only.
-1. **Stop:** run a short `check`, press Stop partway, and confirm on the UPL's screen that the generator
-   is muted (`graceful_stop.py` sends the mute). Most important: new users are told to rely on it.
-2. **Pre-flight:** run `thdn` on a good DAC (should say "pre-flight: OK"), then with the volume well down
-   (should stop). The limits, at the top of `../preflight.py`, come from past runs and may need adjusting.
-3. **`plugins/adc/adc_test.py`** has never run live. The user has a Behringer UCA202 to try, both as DAC
-   and as ADC.
-4. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
-5. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
+Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, started from the web UI's server:
+- **Stop works:** with a 0.5 V sine or polarity signal on, the generator read back as muted (1e-20 V) about 0.4 s after Stop. Three runs, two with a signal on,
+  setup saved and restored each time, no UPL errors. Not tried: serial, the digital generator, a stop inside a long sweep.
+- **Pre-flight stops `analog_test thdn`** when no signal comes back.
+- **Pre-flight with a Behringer UCA202** (USB, 16-bit, 44.1/48k): "OK" at 100 % Windows volume; at 10 % (0.15 V) it stopped and said why.
+  As a DAC: 1.24/1.22 V at 0 dBFS, THD+N at -1 dBFS about -81/-79 dB (L/R), dynamic range 94/91 dB A, no commands rejected.
+- **ADC test, first live run** (UCA202 line inputs, 16-bit, 44.1/48k, `--unbal --vin 0.9`): works. Fixed on the way: `OUTP:SEL BOTH` was rejected, so after
+  the crosstalk test only output 2 stayed on; rejected commands are now reported; THD+N read -600 dB at 20 Hz and 20 kHz (`audio_tests.analyze_tone`);
+  crosstalk now measures the tone, not the noise; the guided setup asks for balanced or RCA. Not tried: 24-bit, a balanced input.
 
-Once Stop and pre-flight are confirmed, remove the "are new" warning from `../docs/index.html`; likewise its
-"not yet tried" note on the ADC row.
+Still to try:
+1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
+2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
+3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
 
 ## Done
 Up to the automatic checks: pull request 1, merged 2026-12-22. The rest: committed to `master` after it.
@@ -45,6 +47,8 @@ Nothing. Release `v1.0` was made on 2026-12-22 and the update check finds it. Th
 temporary folder) were tried against the real GitHub.
 
 ## Small things
+- `analog_test check` prints a polarity (and puts it in the one-line result) even when there is no signal; it means nothing then.
+- `analog_test --preserve` mutes the generator again after restoring the setup, so the generator level isn't put back.
 - `../docs/webui.jpg` was taken before the plugins: the DCX2496 tile now comes before the ADC one.
 
 ## Ideas, not decided

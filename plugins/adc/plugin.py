@@ -37,6 +37,10 @@ def ask_adc(a):
         return question("device_in", "Which PC input is the ADC?",
                   "The device's recording input (WASAPI). The UPL drives its analog input.",
                   "device_in")
+    if "conn" not in a:
+        return question("conn", "What kind of input is it?", "", "choice", [
+            {"value": "rca", "label": "Unbalanced (RCA or jack)", "hint": "XLR→RCA adapters on the UPL are fine"},
+            {"value": "xlr", "label": "Balanced (XLR or TRS)", "hint": "most studio interfaces"}])
     if "rates" not in a:
         return question("rates", "Which sample rates?", "Basic USB devices do 44.1 and 48 kHz only.",
                   "rates", RATES, [44100, 48000])
@@ -54,11 +58,14 @@ def _plan_ad(a):
     rates = a.get("rates") or [44100, 48000]
     args["fs"] = ",".join(str(int(r)) for r in rates)
     args["bits"] = str(a["bits"])
+    if a.get("conn") == "rca":
+        args["unbal"] = True                 # balanced into RCA adapters leaks one channel into the other
     sub = a["measurement"]
     summary = ("Test an ADC on input #%s: %s, at %s Hz, %s-bit." %
                (a["device"], _label(ADC, sub), args["fs"], args["bits"]))
     return plan("plugins/adc/adc_test.py", sub, args, summary, "adc",
-                wiring="Wire the UPL generator output to the device's analog input (XLR→RCA adapters for an RCA input like the UCA202's).")
+                wiring="Wire the UPL generator output to the device's analog input (XLR→RCA adapters for an RCA input like the UCA202's). "
+                       "In Windows, set the recording device to 2 channels.")
 
 
 GUIDED = {"ad": ask_adc}

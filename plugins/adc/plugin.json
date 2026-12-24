@@ -2,7 +2,7 @@
   "key": "adc",
   "title": "ADC test",
   "about": "Analog in, recorded by this PC: ADCs and audio interface inputs.",
-  "version": "1.0",
+  "version": "1.1",
   "api": 1,
   "order": 30,
   "tests": [

@@ -11,16 +11,15 @@ sounddevice and does the FFT/THD+N in numpy (the same analyze_tone() as audio_te
 no UPL analyzer - only the generator.
 
 Wiring (e.g. a Behringer UCA202): UPL generator out -> the device's line input (the UCA202 has RCA
-inputs, so XLR->RCA adapters from the BAL output, or a BNC->RCA from --unbal), USB to this PC.
+inputs, so XLR->RCA adapters or BNC->RCA, and --unbal either way), USB to this PC.
 
     python plugins/adc/adc_test.py --port GPIB0::20::INSTR --device <input> check
     python plugins/adc/adc_test.py --port GPIB0::20::INSTR --device <input> --fs 44100,48000 --bits 16 all
     python plugins/adc/adc_test.py --dry-run all              # offline: synthesises the recording
 
 --device is the sounddevice INPUT index (upl's web UI lists them; or `python -m sounddevice`).
-NOTHING here has been run against hardware yet; the SCPI generator commands and the WASAPI exclusive
-record path are from the manual / audio_tests and need a live check. --dry-run exercises everything
-offline.
+First run live on 2026-12-24 (UCA202, 16 bit, GPIB). In Windows, set the recording device to 2 channels.
+--dry-run exercises everything offline.
 """
 import argparse
 import os
@@ -30,7 +29,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from upl_capture import connect, DryRunUPL  # noqa: E402
+from upl_capture import connect, DryRunUPL, go_local  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
 import preflight  # noqa: E402
 from audio_tests import analyze_tone  # noqa: E402  (pure-numpy single-tone analysis)
@@ -50,6 +49,13 @@ class Gen:
 
     def _w(self, cmd):
         self.u.write(cmd)
+        if cmd == "*CLS":
+            return
+        self.u.query("*OPC?")
+        err = self.u.query("SYST:ERR?")
+        if not err.startswith("0,") and (cmd, err) not in self.rejected:
+            self.rejected.append((cmd, err))
+            print("  REJECTED by the UPL: %s  [%s]" % (cmd, err))
 
     def reset(self):
         self._w("*CLS")
@@ -68,10 +74,7 @@ class Gen:
         time.sleep(self.settle)
 
     def both(self):
-        try:
-            self._w("OUTP:SEL BOTH")
-        except Exception:
-            pass
+        self._w("OUTP:SEL CH2Is1")      # both outputs, the same signal; the UPL knows no "BOTH"
 
     def mute(self):
         self._w("SOUR:VOLT 1e-20 V")
@@ -135,6 +138,8 @@ def do_check(gen, args, rep, fs):
               title="Quick check @ %d Hz (%s)" % (fs, mode))
     rep.csv("check_%d.csv" % fs, ["channel", "level_dBFS", "freq_Hz", "THD_dB", "THDN_dB"],
             [(c + 1, r["level_dBFS"], r["f0_Hz"], r["THD_dB"], r["THDN_dB"]) for c, r in enumerate(rr)])
+    for row in rows:
+        print("  " + "  ".join(row))
     lv = rr[0]["level_dBFS"]
     if lv > -0.5:
         rep.info("WARNING @ %d" % fs, "input near clipping (%.1f dBFS) - lower --vin" % lv)
@@ -190,6 +195,7 @@ def do_noise(gen, args, rep, fs):
         dbfs = 20 * np.log10(rms / (1.0 / np.sqrt(2)) + 1e-30)
         rows.append(["CH%d" % (c + 1), _fmt(dbfs, 1, " dBFS"), _fmt(-dbfs, 1, " dB")])
         raw.append((c + 1, dbfs))
+        print("  idle noise CH%d : %.1f dBFS" % (c + 1, dbfs))
     rep.csv("noise_%d.csv" % fs, ["channel", "noise_dBFS"], raw)
     rep.table(["Channel", "Idle noise", "Dynamic range (est.)"], rows,
               title="Noise floor @ %d Hz (%s)" % (fs, mode))
@@ -208,18 +214,28 @@ def do_fft(gen, args, rep, fs):
              xlabel="Frequency (Hz)", ylabel="dB re peak", logx=True, title="Spectrum @ %d Hz" % fs)
 
 
+def _at(y, fs, f):
+    """Amplitude of the part of y at f."""
+    w = np.hanning(len(y))
+    return abs(np.sum((y - np.mean(y)) * w * np.exp(-2j * np.pi * f * np.arange(len(y)) / fs))) * 2 / np.sum(w)
+
+
 def do_xtalk(gen, args, rep, fs):
-    rows = []
+    rows, raw = [], []
     for driven, label in ((1, "CH1"), (2, "CH2")):
         gen.tone(1000.0, args.vin, chan="CH%d" % driven)
         x, _ = record(args.device, fs, args.dwell, 2, args.bits, args.dry_run, 1000.0)
         rr = analyse(x, fs)
         if len(rr) < 2:
             rows.append([label, "n/a (mono)"]); continue
-        other = rr[1 - (driven - 1)]["level_dBFS"]
-        drv = rr[driven - 1]["level_dBFS"]
-        rows.append(["drive " + label, _fmt(other - drv, 1, " dB")])
+        f0 = rr[driven - 1]["f0_Hz"]             # the tone only: the other channel's noise isn't crosstalk
+        amp = [_at(x[:, c], fs, f0) for c in (0, 1)]
+        db = 20 * np.log10((amp[2 - driven] + 1e-12) / (amp[driven - 1] + 1e-12))
+        rows.append(["drive " + label, _fmt(db, 1, " dB")])
+        raw.append((driven, db))
+        print("  drive %s : other channel %.1f dB" % (label, db))
     gen.both()
+    rep.csv("xtalk_%d.csv" % fs, ["driven_channel", "crosstalk_dB"], raw)
     rep.table(["Driven channel", "Crosstalk to the other"], rows, title="Crosstalk @ %d Hz" % fs)
 
 
@@ -250,7 +266,8 @@ def main():
     p.add_argument("--bits", type=int, default=24, choices=(16, 24), help="record word length (24 -> int32)")
     p.add_argument("--vin", type=float, default=0.5, help="UPL generator level into the ADC, V rms")
     p.add_argument("--vmax", type=float, default=10.0, help="never drive the input above this, V rms")
-    p.add_argument("--unbal", action="store_true", help="generate from the BNC UNBAL output (default XLR BAL)")
+    p.add_argument("--unbal", action="store_true", help="unbalanced output, on both the BNC and the XLR sockets (default XLR BAL). Use it for RCA inputs, "
+                        "adapters included: balanced, the shared ground leaked one channel into the other at -10 dB")
     p.add_argument("--dwell", type=float, default=0.6, help="seconds recorded per point")
     p.add_argument("--settle", type=float, default=0.3, help="seconds after each generator change")
     p.add_argument("--start", type=float, default=20.0, help="fr/thdn: start frequency")
@@ -275,23 +292,30 @@ def main():
     with Run("adc", label=a.label, outdir=a.outdir, title="ADC test") as rep:
         rep.info("Source", "UPL analog generator, %s output, %g V rms" % ("UNBAL/BNC" if a.unbal else "BAL/XLR", a.vin))
         rep.info("Recorder", "input #%s, %d-bit, rates %s" % (a.device, a.bits, ",".join(map(str, rates))))
-        if not a.no_reset:
-            gen.reset()
-        go = True
-        if a.test in preflight.WHEN:                 # check every rate first
-            stops, notes = [], []
-            for fs in rates:
+        try:
+            if not a.no_reset:
+                gen.reset()
+            go = True
+            if a.test in preflight.WHEN:                 # check every rate first
+                stops, notes = [], []
+                for fs in rates:
+                    rep.heading("%d Hz" % fs)
+                    s, n = do_check(gen, a, rep, fs)
+                    stops += s
+                    notes += n
+                go = preflight.decide(rep, print, (list(dict.fromkeys(stops)), list(dict.fromkeys(notes))), a)
+                tests = [t for t in tests if t != "check"]
+            for fs in rates if go else []:
                 rep.heading("%d Hz" % fs)
-                s, n = do_check(gen, a, rep, fs)
-                stops += s
-                notes += n
-            go = preflight.decide(rep, print, (list(dict.fromkeys(stops)), list(dict.fromkeys(notes))), a)
-            tests = [t for t in tests if t != "check"]
-        for fs in rates if go else []:
-            rep.heading("%d Hz" % fs)
-            for t in tests:
-                MEAS[t](gen, a, rep, fs)
-        gen.mute()
+                for t in tests:
+                    MEAS[t](gen, a, rep, fs)
+        finally:                                         # never leave a tone on the device
+            gen.mute()
+            if gen.rejected:
+                rep.heading("Commands the UPL rejected")
+                rep.table(["command", "error"], gen.rejected)
+            go_local(upl)
+            upl.close()
     if rep.status == "stopped":
         sys.exit(preflight.EXIT)
 

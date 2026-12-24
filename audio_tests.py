@@ -92,10 +92,10 @@ def analyze_tone(x, fs=FS, fmin=20.0, fmax=20000.0, nharm=10):
 
     # total power in-band excluding the fundamental bins => distortion + noise
     inband = (freqs >= fmin) & (freqs <= fmax)
-    total_inband = float(np.sum(mag2[inband]))
     klo, khi = max(1, int(round(f0*n/fs))-half), min(len(mag2), int(round(f0*n/fs))+half+1)
     p_fund_bins = float(np.sum(mag2[klo:khi]))
-    p_rest = max(total_inband - p_fund_bins, 0.0)
+    inband[klo:khi] = False                  # not a subtraction: near 20 Hz or 20 kHz part of the tone is out of band
+    p_rest = float(np.sum(mag2[inband]))
 
     thd = np.sqrt(p_harm / p_fund) if p_fund > 0 else float("nan")
     thdn = np.sqrt(p_rest / p_fund_bins) if p_fund_bins > 0 else float("nan")

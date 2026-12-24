@@ -110,7 +110,7 @@ footer{color:var(--mut);font-size:15px;margin-top:60px;padding-bottom:50px}
 <tr><td>DAC with S/PDIF or AES input</td><td>UPL digital output to the DAC, DAC outputs to the analyzer</td><td>Needs option UPL-B2 (up to 48&nbsp;kHz) or UPL-B29 (up to 96&nbsp;kHz)</td></tr>
 <tr><td>Preamp or line stage</td><td>UPL generator to its inputs, its outputs to the analyzer</td><td>The THD+N test drives it into clipping on purpose</td></tr>
 <tr><td>Phono stage</td><td>Same as a preamp</td><td>The tile sets 5&nbsp;mV in, for moving magnet, and compares with the RIAA curve</td></tr>
-<tr><td>ADC or audio interface input</td><td>UPL generator to its input, USB to the PC</td><td>New: not yet tried on a real UPL</td></tr>
+<tr><td>ADC or audio interface input</td><td>UPL generator to its input, USB to the PC</td><td>In Windows, set the recording device to 2 channels. For RCA inputs choose <b>Unbalanced</b></td></tr>
 <tr><td>The UPL itself</td><td>Nothing: remove all front-panel cables</td><td>Runs the R&amp;S factory selftest and shows every reading</td></tr>
 </tbody></table></div>
 <p>No instrument at hand? Tick <b>dry-run</b> in a DAC or analog test's form to see what it would do. The numbers are made up, and marked as such.</p>
@@ -126,7 +126,7 @@ footer{color:var(--mut);font-size:15px;margin-top:60px;padding-bottom:50px}
 <p>Look for a ground loop: a USB device is grounded through the PC, and the UPL through the mains. Try an audio isolation transformer between the device and the UPL.</p>
 <h3>You need to stop a test</h3>
 <p>Press <b>Stop</b> and wait a moment: it finishes the current reading, mutes the generator and still writes a report. Avoid <b>Force stop</b>. Over GPIB it can hang the UPL until you switch it off and on.</p>
-<div class="warn"><p><b>Stop and the check before long tests are new</b> and haven't been tried on a real UPL yet. The first time you press Stop, look at the UPL's screen to confirm the generator is muted.</p></div>
+<p>Stop has been tried on a real UPL over GPIB, with the analog generator. Over serial, or with the digital generator, look at the UPL's screen the first time to confirm the generator is muted.</p>
 
 <h2 id="plugins">More tests</h2>
 <p>Each kind of test is a plugin. At the bottom of the page, under <b>Plugins</b>, <b>Look on GitHub</b> lists the ones available, and you choose what to install. You can also <a href="https://github.com/ScaleDIN/upl-testbench/blob/master/plugins/README.md">write your own</a>.</p>

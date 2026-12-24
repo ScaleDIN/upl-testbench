@@ -1,5 +1,7 @@
 """pc_devices.py - the serial and GPIB ports and the audio outputs this PC has."""
 
+import os
+
 CANDIDATE_RATES = [44100, 48000, 88200, 96000, 176400, 192000]
 
 
@@ -12,15 +14,24 @@ def list_serial_ports():
     return [(p.device, (p.description or "").strip()) for p in list_ports.comports()]
 
 
+def visa_manager():
+    """pyvisa's ResourceManager. Python doesn't search PATH for the DLLs a library needs, so Keysight's
+    VISA can fail with "library ... could not be located" (seen 2026-12-24); its own folder fixes that."""
+    import pyvisa
+    try:
+        return pyvisa.ResourceManager()
+    except (pyvisa.errors.VisaIOError, OSError, ValueError):
+        folder = os.path.join(os.environ.get("ProgramFiles", ""), "Keysight", "IO Libraries Suite", "bin")
+        if not (hasattr(os, "add_dll_directory") and os.path.isdir(folder)):
+            raise
+        os.add_dll_directory(folder)
+        return pyvisa.ResourceManager()
+
+
 def list_gpib_resources():
     """VISA resource names that look like GPIB instruments, or [] if no VISA."""
     try:
-        import pyvisa
-    except ImportError:
-        return []
-    try:
-        rm = pyvisa.ResourceManager()
-        return [r for r in rm.list_resources() if r.upper().startswith("GPIB")]
+        return [r for r in visa_manager().list_resources() if r.upper().startswith("GPIB")]
     except Exception:
         return []
 

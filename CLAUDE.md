@@ -21,13 +21,14 @@ catalogued in this pass: a substantial **NAD M51 DAC** control module + test sui
 (`nad_m51.py` + `measurements/m51_*.py`) that was built earlier in the project but not previously
 described in this log in detail — see `README.md` for what each one does and how to run it.
 
-## Web UI: fixes and AI prompts (2026‑12‑22) — dry runs only, not yet run live
+## Web UI: fixes and AI prompts (2026‑12‑22) — Stop and the no-signal pre-flight run live 2026‑12‑24, rest dry runs only
 
 - **Stop no longer kills the script** (a kill mid-block over GPIB hung UPL_UI, 2026‑09‑24).
   `graceful_stop.py`: the server creates a stop file; `upl_capture`'s I/O methods are `@guarded`, so the
   request waits for the current one, then mutes the generator (only if the script sent a `SOUR` command:
   `SOUR:FUNC SIN`, `SOUR:VOLT 1e-20 V`, `SOUR:VOLT 0 FS`; the UPL should reject whichever doesn't fit) and
-  raises KeyboardInterrupt. Inactive for scripts run by hand. **Check the mute on the real UPL.**
+  raises KeyboardInterrupt. Inactive for scripts run by hand. **Mute confirmed live
+  2026‑12‑24** (GPIB, analog generator, 0.5 V → 1e‑20 V read back ~0.4 s after Stop; `SOUR:VOLT 0 FS` gives no error there).
 - Also fixed: output wasn't live (child stdout was buffered), the run label never reached the script,
   prompts couldn't be answered, other websites could POST to the server, "+ New test" could overwrite
   built-in scripts. **The analog form's `lowd` box was pre-ticked, so every run from that form passed the
@@ -96,6 +97,28 @@ test headers and cable board drawn in KiCad, nothing built. The two slots face e
 **BIOS copies saved** (`results/BIOS`): Cirrus CL-GD62x5 VGA BIOS 1.22B from C0000h, PhoenixBIOS 4.0 R6.0 (02/04/04) from F0000h. Always run it
 on a copy of `results/DISK`. Also found: the Analog Board has an EEPROM of its own holding its board number; a blank
 one makes the firmware ask for the number on the board's bar code label (**note that number down** when the case is open).
+
+**VISA "library could not be located" without a reboot (2026‑12‑24).** `VI_ERROR_LIBRARY_NFOUND` again, adapter healthy, PATH right. Python
+doesn't use PATH for a DLL's own dependencies; `os.add_dll_directory(r"C:\Program Files\Keysight\IO Libraries Suite\bin")` fixes it.
+`pc_devices.visa_manager()` does that when the plain open fails; `upl_capture.py` uses it. Why it worked before is unknown.
+
+**THD floor in the internal loopback (2026‑12‑24, `GEN2`, B1 on, 1 kHz, A22, PREC):** −122 to −123 dB median, single readings spread
+over ~5 dB, **the same at 1, 2 and 2.8 V and on 1, 1.8, 3 V and automatic ranges**, so neither level nor range limits it. Standard generator −110; 5 V (6 V range) −95,
+cause unknown. One harmonic at a time (`SENS:FUNC:MMOD SEL` + `SENS:FUNC:DIST <bits>`, bit 0 = d2): d2 −126, d3 −129, d4…d9 −134…−140. So d2 and d3 are above
+the noise. Another owner's UPL shows −132.4 with what looks like its own generator (cabled, 2 V) and −133.2 from an external oscillator, all harmonics near −140. **A cable from
+generator 1 to analyzer 1 reads the same** (−122.8/−122.1, loopback −122.6 in between; d2 −124, d3 −132), so the loopback isn't the limit. Open: generator or
+analyzer; needs an external low-distortion oscillator. The analyzer's 6 and 18 V ranges alone cost 6 dB (2 V: −116/−115).
+**Above ~3 V the generator side distorts:** 3 V −112, **4 V −97, 5 V −95 dB** (nearly all d3), the same on the 6, 10 and 18 V ranges, over cable and loopback, and with the
+standard generator (−95.6). So most likely the shared output stage; not known whether that is normal for a UPL. Until then THD readings below about −95 dB
+aren't the DUT's when the generator is above 3 V. **Scope on the output (HDO6034,
+10x probe, 250 MS/s, no analyzer connected): no oscillation**: 50 kHz to 125 MHz looks the same at 3 V, 5 V and muted (about 20 mV rms, mostly pickup and scope noise), and doesn't change with
+the phase of the sine; anything below about 1 mV would be missed. Next: another owner's 5 V reading.
+
+**Behringer UCA202, DAC and ADC (2026‑12‑24, GPIB, 16 bit, 44.1/48k).** DAC: 1.24/1.22 V at 0 dBFS, THD+N −81/−79 dB at −1 dBFS, DR 94/91 dB A, DC 2–4 mV.
+ADC (line in, 0.9 V = −3 dBFS, full scale ≈ 1.28 V): FR −0.3 dB at 20 kHz, −0.15 at 20 Hz; L−R 0.14 dB; crosstalk −106 dB; THD −88 dB;
+idle noise −85…−87 dBFS; **THD+N only −75 dB, the same at −8 and −3 dBFS and at every frequency**: noise that follows the signal (standard and B1 generator alike), and not clock jitter, which would rise with frequency.
+**`OUTP:TYPE UNB` also drives the XLR sockets** (pin 2 hot, pin 3 low). Use it into RCA inputs: BAL through XLR→RCA adapters leaked the channels into each other at −9.5 dB, UNB nothing
+measurable. `OUTP:SEL BOTH` doesn't exist (`-141`); it is `CH2Is1`. `OUTP:LOW` is `-200`. Windows had the input set to mono.
 
 ## Results folders and reports (2026‑09‑24)
 
