@@ -36,7 +36,12 @@ described in this log in detail — see `README.md` for what each one does and h
 - New: `webui/ai.py`, copy-and-paste prompts for a test plan (JSON, checked against argparse) and for
   explaining a run. Its pitfalls and limits text is written by hand from this file; keep it in step.
 
-**Same day: device tiles, saved setups, "Run again"** (`webui/setups.py`; tiles in `guided.py`). Setups store the
+**Live control page (2026‑12‑29), `/live`: not run on the real UPL yet.** `webui/live.py` (one thread owns the link), `webui/simupl.py` (simulated UPL at
+SCPI level), modelled on Wim Huyghe's CMU 200 Control. Seen in the firmware emulator: `*RST` leaves the generator at 0.5 V, and **selecting MDIS, DFD or RAND sets the total level
+to 1 V whatever it was**, so the page switches `OUTP:SEL OFF` round a change of signal (`analog_test.py` doesn't: a two-tone starts at 1 V for a moment). It steps sweeps from the PC so that Stop works;
+the native sweep is an option. The waveform is only triggered after a level check, since a missed trigger hangs the UPL.
+
+**Same day as the fixes above: device tiles, saved setups, "Run again"** (`webui/setups.py`; tiles in `guided.py`). Setups store the
 audio device by *name* and look up its number at each run (the Apple dongle was 11 in September; a stale
 number would send full-scale tones to another output). The server adds `device_name` to `run.json` for the
 same reason. Current state and what's untested: `webui/HANDOFF.md`, kept up to date after each part.

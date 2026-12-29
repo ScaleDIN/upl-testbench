@@ -1,0 +1,66 @@
+<!-- Live control: the UPL as a hands-on instrument. Everything that changes text has a fixed place, so nothing jumps. -->
+<main class="live">
+<header>
+  <div><h1 id="name">UPL live control</h1><div class="mut" id="sub">turn the knobs and watch the result</div></div>
+  <div class="hright"><span id="connpill" class="pill">not connected</span><a href="/" class="navb">&larr; Tests and reports</a></div>
+</header>
+
+<section class="card topbar">
+  <div class="bar">
+    <select id="portsel" aria-label="Connection"></select>
+    <input id="portman" autocomplete="off" placeholder="COM2 or GPIB0::20::INSTR" aria-label="Port" style="display:none">
+    <button id="connect">Connect</button>
+    <label class="chk" title="Saves the UPL's setup when connecting and puts it back when disconnecting. Writes one small file on the UPL's disk, and removes it again."><input type="checkbox" id="keep" checked> put its setup back</label>
+    <span class="sp"></span>
+    <button id="gen" class="big" title="Generator on or off (F4)">Generator is off</button>
+    <button id="run" class="big" title="Measure again and again (F5)">Run</button>
+    <button id="single" class="hbtn big" title="Measure once (F7)">Single</button>
+    <button id="panic" class="d big" title="Generator off and measuring off, at once (Esc)">All off</button>
+  </div>
+  <div id="status" role="status"><span id="now" class="mut"></span><span id="msg"></span></div>
+</section>
+
+<section class="grid six" id="tiles" aria-label="Main results"></section>
+
+<nav class="tabs" id="tabs" role="tablist"></nav>
+
+<div class="cols3" id="work">
+  <aside id="panel"></aside>
+  <section class="mid">
+    <div class="card">
+      <div class="bar" id="ptools"></div>
+      <div class="plotwrap"><canvas id="plot" tabindex="0" aria-label="Graph"></canvas><div id="ptip"></div></div>
+      <div class="mut small" id="pnote"></div>
+    </div>
+    <div class="card" id="tablecard"><div id="tables"></div></div>
+  </section>
+  <aside id="curves" class="card">
+    <h2>Stored curves</h2>
+    <button id="keepcurve" title="Keeps the curves on the screen, to compare with later ones (F8)">Store these</button>
+    <div id="curvelist"></div>
+    <h2 class="gap">Save</h2>
+    <input id="label" placeholder="name, e.g. preamp" aria-label="Name for the results folder">
+    <button id="save" title="Writes a results folder with a report, the graph and the numbers, like a test does">Save as report</button>
+    <div id="saved" class="small"></div>
+  </aside>
+</div>
+
+<div id="unit" style="display:none">
+  <div class="card"><h2>This UPL</h2><div id="unitinfo"></div>
+    <div class="bar"><button id="reset" title="After using the front panel or the console">Send every setting again</button>
+    <button id="unlatch" title="A clipped signal can leave the analyzer's THD+N floor about 6 dB too high, even after a reset. A short frequency sweep puts it right. The generator must be on.">Reset the THD+N floor</button></div></div>
+  <div class="card"><h2>Console</h2>
+    <form class="bar" id="scpi"><input id="cmd" autocomplete="off" spellcheck="false" placeholder="*IDN?" aria-label="SCPI command"><button>Send</button></form>
+    <p class="note">One command at a time; a question ends with <code>?</code>. Commands that write to the calibration are not sent.</p>
+    <pre id="log" aria-label="Commands sent"></pre></div>
+</div>
+
+<details class="card" id="d-help"><summary>How this works</summary>
+  <p><b>Connect</b> resets the UPL and mutes its generator. The reset itself puts 0.5&nbsp;V on the generator outputs for a moment, so connect loudspeakers and other delicate things afterwards. With <i>put its setup back</i> on, the UPL is as you left it after <b>Disconnect</b>. While this page is connected, tests on the other page can't use the UPL.</p>
+  <p><b>Generator</b> stays off until you press it. The level can't go above <i>Highest level</i>; set that to what your device can stand. The level is the open-circuit voltage: a load pulls it down, most with a high output impedance.</p>
+  <p><b>Numbers</b> can be typed as <code>1k</code>, <code>500m</code> or <code>20u</code>. The up and down arrow keys step the frequency by a third of an octave and levels by 1&nbsp;dB.</p>
+  <p><b>Graph:</b> move over it to read values, drag to zoom, double-click to zoom out, click to pin the reading.</p>
+  <p><b>Stop</b> works between two readings. Only the UPL's own fast sweep can't be interrupted.</p>
+  <p><b>Simulator</b> measures a made-up preamp, without a UPL.</p>
+</details>
+</main>

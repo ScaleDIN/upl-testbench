@@ -44,20 +44,23 @@ def _strip_js(s):
     return "\n".join(out)
 
 
-def build(title="R&S UPL"):
-    body = re.sub(r"<!--.*?-->", "", _read(os.path.join(UI, "body.html")), flags=re.S)
+MAIN_JS = ("app.js", "guided.js", "wizard.js", "ai.js", "updates.js", "plugins.js")
+
+
+def build(title="R&S UPL", body_file="body.html", scripts=MAIN_JS, css_file="app.css"):
+    body = re.sub(r"<!--.*?-->", "", _read(os.path.join(UI, body_file)), flags=re.S)
     m = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
     if m:
         title = re.sub(r"<[^>]+>", "", m.group(1)).strip()
     css = _strip_css(_read(os.path.join(KIT, "base.css")))
-    app_css = os.path.join(UI, "app.css")
+    app_css = os.path.join(UI, css_file)
     if os.path.isfile(app_css):
         css += "\n" + _strip_css(_read(app_css))
     page = _read(os.path.join(KIT, "template.html"))
     kit_js = "\n".join(_strip_js(_read(os.path.join(KIT, f))) for f in KIT_JS)
     # app.js first (defines the page + window.startRun), then the modal scripts that use it.
-    dev_js = [_strip_js(_read(os.path.join(UI, "app.js")))]
-    for extra in ("guided.js", "wizard.js", "ai.js", "updates.js", "plugins.js"):
+    dev_js = [_strip_js(_read(os.path.join(UI, scripts[0])))]
+    for extra in scripts[1:]:
         p = os.path.join(UI, extra)
         if os.path.isfile(p):
             dev_js.append(_strip_js(_read(p)))
@@ -69,8 +72,9 @@ def build(title="R&S UPL"):
 
 
 class Page:
-    def __init__(self, title="R&S UPL"):
-        self.title = title
+    def __init__(self, title="R&S UPL", *files):
+        """files: the page's own body, scripts and css (build's arguments), else the main page's."""
+        self.title, self.files = title, files
         self._lock = threading.Lock()
         self._stamp = None
         self.html = b""
@@ -90,7 +94,7 @@ class Page:
         with self._lock:
             stamp = self._mtime()
             if stamp != self._stamp:
-                self.html = build(self.title).encode("utf-8")
+                self.html = build(self.title, *self.files).encode("utf-8")
                 self.gz = gzip.compress(self.html, 9, mtime=0)
                 self._stamp = stamp
             return self.html, self.gz

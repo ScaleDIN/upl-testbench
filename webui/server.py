@@ -33,6 +33,7 @@ Routes
 Every POST must be JSON from this page itself (see _allowed): the server runs scripts, so another
 website open in the same browser must not be able to reach it.
   GET  /results/<path>        read-only results files (report.html, plots, csv)
+  /api/live/...               the Live control page (GET /live), see live.py
   (wizard routes are added by webui/wizard/__init__.py if present)
 """
 import argparse
@@ -67,6 +68,7 @@ import plugin_host  # noqa: E402
 import headline  # noqa: E402
 import compare  # noqa: E402
 import preflight  # noqa: E402
+import live  # noqa: E402
 
 try:
     import wizard as wizard_mod  # noqa: E402
@@ -492,7 +494,9 @@ def _device_rows(test):
     return devices.audio().get("outputs")
 
 
-PAGE = None  # set in main()
+PAGE = LIVE_PAGE = None  # set in main()
+LIVE = live.Engine(busy=RUNNER.busy)
+LIVE_HOLDS = "Live control is using the UPL: press Disconnect there first"
 LOCAL_ONLY = True  # set in main(): bound to loopback
 _PORTS = None  # the last port scan
 
@@ -553,14 +557,17 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"error": "refused"}); return
         u = urlparse(self.path)
         path, qs = u.path, parse_qs(u.query)
-        if path == "/":
-            html, gz = PAGE.get()
+        if path in ("/", "/live"):
+            html, gz = (PAGE if path == "/" else LIVE_PAGE).get()
             ae = self.headers.get("Accept-Encoding", "")
             if "gzip" in ae:
                 self._send(200, gz, "text/html; charset=utf-8", {"Content-Encoding": "gzip"})
             else:
                 self._send(200, html, "text/html; charset=utf-8")
             return
+        if path == "/api/live/poll":
+            n = lambda k: int(qs[k][0]) if qs.get(k, [""])[0].isdigit() else 0
+            self._send(200, LIVE.snapshot(n("v"), n("f"), n("h"))); return
         if path == "/api/tests":
             self._send(200, {"tests": catalogue(), "groups": GROUP_ORDER}); return
         if path == "/api/runs":
@@ -599,6 +606,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if not self._allowed(True):
             self._send(403, {"error": "refused: not from this page"}); return
+        if path.startswith("/api/live/"):
+            code, said = LIVE.handle(path[len("/api/live/"):], self._body())
+            self._send(code, said); return
         if path == "/api/conn":
             self._send(200, save_state(self._body())); return
         if path == "/api/probe":
@@ -657,6 +667,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(409, {"error": "a run is already in progress"}); return
         conn = load_state()
         args = dict(body.get("args") or {})
+        if LIVE.holds_upl() and not args.get("dry_run"):
+            self._send(409, {"error": LIVE_HOLDS}); return
         name = body.get("device_name") or ""
         if args.get("device") not in (None, ""):
             rows = _device_rows(cat["id"])
@@ -697,7 +709,7 @@ class Handler(BaseHTTPRequestHandler):
     def _ports(self):
         """Don't scan the bus under a running test: answer with the last scan."""
         global _PORTS
-        if not RUNNER.busy():
+        if not RUNNER.busy() and not LIVE.holds_upl():
             _PORTS = devices.ports()
         self._send(200, _PORTS or {})
 
@@ -717,6 +729,8 @@ class Handler(BaseHTTPRequestHandler):
     def _probe(self, body):
         if RUNNER.busy():
             self._send(200, {"ok": False, "reply": "a test is running"}); return
+        if LIVE.holds_upl():
+            self._send(200, {"ok": False, "reply": LIVE_HOLDS}); return
         conn = save_state({"port": body.get("port")}) if body.get("port") else load_state()
         port = conn.get("port")
         if not port:
@@ -779,7 +793,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global PAGE, LOCAL_ONLY
+    global PAGE, LIVE_PAGE, LOCAL_ONLY
     import page
     p = argparse.ArgumentParser(description="R&S UPL web UI")
     p.add_argument("--port", type=int, default=8787)
@@ -787,6 +801,7 @@ def main():
     p.add_argument("--open", action="store_true", help="open the page in a browser")
     a = p.parse_args()
     PAGE = page.Page()
+    LIVE_PAGE = page.Page("UPL live control", "live.html", ("plot.js", "live.js"), "live.css")
     LOCAL_ONLY = a.host in ("127.0.0.1", "localhost", "::1")
     if wizard_mod:
         wizard_mod.PROTECTED = {
@@ -801,7 +816,9 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         print("\nstopping")
-        srv.shutdown()
+    finally:
+        LIVE.close()              # mutes the generator and lets go of the UPL
+        srv.server_close()
 
 
 if __name__ == "__main__":

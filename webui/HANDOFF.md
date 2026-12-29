@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-24 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
+**Updated:** 2026-12-29 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
 Quick start page: https://scaledin.github.io/upl-testbench/
 
 ## Next: try it on the real UPL
@@ -18,11 +18,15 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
   crosstalk now measures the tone, not the noise; the guided setup asks for balanced or RCA. Not tried: 24-bit, a balanced input.
 
 Still to try:
+0. **Live control** (`/live`, `live.py`, new 2026-12-29) **has not been on the real UPL yet.** Tested with its simulator, and against the firmware
+   emulator, which accepted every analog command (the digital generator and B1 aren't imitated there). Start with the generator off, `Input` = its own generator, then look at: channel 2's spectrum (`TRAC2`
+   with FFT is new), `OUTP:SEL OFF` around a change of signal, `SENS3:DATA2?`, the waveform on the 22 kHz analyzer, the speed per page.
 1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
 2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
 
 ## Done
+- **Live control** (2026-12-29): meters, spectrum, waveform, response, level sweep, console, stored curves, simulator. See `README.md`.
 Up to the automatic checks: pull request 1, merged 2026-12-22. The rest: committed to `master` after it.
 - Safe Stop, live output, answer box, AI prompts, form and save fixes.
 - Device tiles, saved setups (`setups.py`), "Run again", "Advanced" folding.

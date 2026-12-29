@@ -32,6 +32,36 @@ The bar at the top is a dropdown of what's actually plugged in, scanned with **â
 **Probe** sends `*IDN?` to confirm the UPL is listening on the chosen port. The choice is
 remembered between sessions.
 
+## Live control
+
+**Live control** (top right, or http://localhost:8787/live) is for working the UPL by hand from the PC: set the generator, watch the
+result, change something, watch again. Choose **Simulator** to try it without a UPL.
+
+| Page | What it shows |
+|---|---|
+| **Meters** | level, THD+N, THD, DC and frequency of both channels, against time, with lowest, middle and highest |
+| **Spectrum** | FFT of 234 to 3744 lines, zoom 2x to 16x, average and highest; harmonics, hum and highest lines in tables |
+| **Waveform** | both channels, 0.1 to 150 ms |
+| **Response** | level, gain and THD+N against frequency; -3 dB points |
+| **Level sweep** | THD+N and gain against level; the output at 0.1 % and 1 % distortion |
+| **UPL** | options, a console for single commands, and every command that was sent |
+
+**Store these** keeps curves to compare with later ones (in this browser). **Save as report** makes a normal results folder in
+`results/live/`. Keys: F4 generator, F5 run/stop, F7 single, F8 store, Esc all off.
+
+Good to know:
+- **Connecting resets the UPL, which puts 0.5 V on the generator outputs for a moment.** Connect delicate things afterwards. Its setup is saved
+  first and put back on **Disconnect**.
+- The generator stays off until you switch it on, and never goes above **Highest level**.
+- The UPL belongs to one page at a time: while Live control is connected, tests and **Probe** are refused.
+- Measuring stops by itself 2 minutes after the last page was closed. The generator then stays as it was, so switch it off first.
+- Close the server with Ctrl-C, not by closing its window: only then is the generator switched off and the setup put back.
+- The waveform needs at least 1 mV on input 1. If the signal disappears just as the UPL waits for it, the UPL stops answering: press STOP on it.
+
+How it works: `live.py` has one thread that owns the instrument and sends only settings that changed; `simupl.py` is the simulated UPL; the page is
+`ui/live.html`, `live.js`, `plot.js`, `live.css`. Test: `python tools/test_live.py`, also with `--port socket://localhost:5025` for the firmware emulator.
+The idea comes from Wim Huyghe's [CMU 200 Control](https://github.com/wimhuyghe/CMU200Control); no code was taken from it.
+
 ## Running a USB DAC test
 
 The UPL measures a USB DAC by having **this PC play the test tones into it** (`dac_test.py

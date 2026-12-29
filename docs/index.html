@@ -115,6 +115,11 @@ footer{color:var(--mut);font-size:15px;margin-top:60px;padding-bottom:50px}
 </tbody></table></div>
 <p>No instrument at hand? Tick <b>dry-run</b> in a DAC or analog test's form to see what it would do. The numbers are made up, and marked as such.</p>
 
+<h2 id="live">Work it by hand</h2>
+<p><b>Live control</b>, at the top of the page, turns the UPL into an instrument on your screen: set the generator and watch level, distortion, spectrum, waveform or frequency response change. Stored curves let you compare before and after. To try it without a UPL, choose <b>Simulator</b> and press <b>Connect</b>.</p>
+<div class="warn"><p><b>Connecting resets the UPL, and its generator outputs then give 0.5&nbsp;V for a moment.</b> Connect loudspeakers and other delicate things after that. The generator stays off until you switch it on, and <b>Highest level</b> limits it.</p></div>
+<p>Live control is new and has not been tried on a real UPL yet, only with its simulator and a firmware emulator.</p>
+
 <h2 id="trouble">If something's wrong</h2>
 <h3>Probe gets no answer over serial</h3>
 <p>Check <b>Remote via</b> on the UPL first. If the UPL switches to REMOTE but never answers, the cable is probably missing its handshake lines. As a workaround, set the UPL's COM2 handshake to XON/XOFF and choose XON/XOFF on the page as well.</p>

@@ -1,5 +1,6 @@
 /* UPL-specific layout on top of the kit's base.css. */
 .conn{margin-bottom:12px}
+#livebtn{color:var(--fg);text-decoration:none;border:1px solid var(--acc);border-radius:6px;padding:5px 12px}
 .conn .clbl{display:flex;align-items:center;gap:8px;margin:0}
 .conn #port{max-width:16em}
 .layout{display:flex;gap:14px;align-items:flex-start}

@@ -1,0 +1,51 @@
+html{scrollbar-gutter:stable}
+main.live{max-width:1500px}
+.live a.navb{color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--card)}
+.topbar .bar{margin:0;gap:8px}
+.topbar select{max-width:24em}
+.chk{display:inline-flex;gap:6px;align-items:center;color:var(--mut);font-size:13px}
+button.big{padding:7px 16px;min-width:6.4em}
+#gen{min-width:11em;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+#gen.on{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+#run.on{background:var(--ok)}
+#status{height:1.5em;margin-top:8px;display:flex;gap:14px;font-size:13px;white-space:nowrap;overflow:hidden}
+#now{flex:0 0 auto}#now:empty{display:none}
+#msg{overflow:hidden;text-overflow:ellipsis}#msg.bad{color:var(--bad)}#msg.warn{color:var(--warn)}
+.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.six .tile .v{white-space:nowrap;overflow:hidden}.six .tile .v small{font-size:13px;color:var(--mut);font-weight:400;margin-left:4px}
+.six .tile .s{min-height:1.4em}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{background:none;color:var(--mut);border-radius:6px 6px 0 0;margin:0;padding:8px 16px;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:600}
+.cols3{display:grid;grid-template-columns:290px minmax(0,1fr) 210px;gap:12px;align-items:start}
+#panel .card{padding:10px 12px;margin-bottom:10px;overflow:visible}
+#panel h2,#curves h2{margin-bottom:6px}#curves .gap{margin-top:18px}
+.f{display:grid;grid-template-columns:7.4em minmax(0,1fr);gap:8px;align-items:center;padding:3px 0;font-size:14px}
+.f input:not([type=checkbox]),.f select{width:100%;max-width:none}
+.f input:not([type=checkbox]){text-align:right;font-variant-numeric:tabular-nums}
+.f .u{position:relative;display:block}.f .u input{padding-right:3em}
+.f .u i{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--mut);font-style:normal;font-size:12px;pointer-events:none}
+.f.hint{display:block;color:var(--mut);font-size:12px;min-height:1.4em}
+#ptools{min-height:32px}#ptools select{max-width:13em}#ptools label{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.plotwrap{position:relative}
+#plot{display:block;width:100%;height:400px;touch-action:pan-y;outline-offset:2px;cursor:crosshair}
+#ptip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12px;
+ box-shadow:0 2px 8px rgba(0,0,0,.18);display:none;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:3}
+#ptip.pin{border-color:var(--acc)}
+#ptip i,.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.small{font-size:12px}#pnote{min-height:1.5em;margin-top:4px}
+#tables{display:flex;flex-wrap:wrap;gap:8px 28px;min-height:120px}#tables>div{flex:1 1 280px;min-width:0}
+#tables td,#tables th{padding:3px 8px}#tables td:not(:first-child),#tables th:not(:first-child){text-align:right}
+#tables h3{font-size:13px;margin:0 0 4px;color:var(--mut)}
+#curves button,#curves input{width:100%;max-width:none;margin:4px 0}
+.cv{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:5px 0;font-size:13px}
+.cv .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:0;color:var(--fg);padding:0;text-align:left;margin:0}
+.cv .x{width:auto!important;background:none;color:var(--mut);padding:0 6px;margin:0!important}
+.cv input{width:16px!important;height:16px;margin:0!important}
+#saved{overflow-wrap:anywhere;min-height:3em}#saved a{color:var(--acc)}
+#log{max-height:50vh;overflow:auto;min-height:16em}
+#cmd{flex:1;max-width:36em;font-family:ui-monospace,monospace}
+#d-help p{max-width:80ch}
+@media (max-width:1150px){.cols3{grid-template-columns:270px minmax(0,1fr)}#curves{grid-column:1/-1}.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.cols3{grid-template-columns:minmax(0,1fr)}.mid{order:-1}.six{grid-template-columns:repeat(2,minmax(0,1fr))}#plot{height:300px}
+ .topbar .sp{display:none}#status{height:3em;white-space:normal}.tabs button{padding:8px 10px}}
