@@ -38,7 +38,7 @@ described in this log in detail — see `README.md` for what each one does and h
 
 **Live control page (2026‑12‑29), `/live`: not run on the real UPL yet.** `webui/live.py` (one thread owns the link), `webui/simupl.py` (simulated UPL at
 SCPI level), modelled on Wim Huyghe's CMU 200 Control. Seen in the firmware emulator: `*RST` leaves the generator at 0.5 V, and **selecting MDIS, DFD or RAND sets the total level
-to 1 V whatever it was**, so the page switches `OUTP:SEL OFF` round a change of signal (`analog_test.py` doesn't: a two-tone starts at 1 V for a moment). It steps sweeps from the PC so that Stop works;
+to 1 V whatever it was**, and **POL to 0.5 V**, so the page and, since the same day, `analog_test.py` (`AnalogSource.change()`) switch `OUTP:SEL OFF` round a change of signal. `SOUR:VOLT:TOT?` answers 0 V while the outputs are off, so the multitone is scaled after switching on. With two tones selected `SOUR:VOLT` is refused (`-200`), so a mute has to go back to `SOUR:FUNC SIN` first (`mute_on_error`). It steps sweeps from the PC so that Stop works;
 the native sweep is an option. The waveform is only triggered after a level check, since a missed trigger hangs the UPL.
 
 **Same day as the fixes above: device tiles, saved setups, "Run again"** (`webui/setups.py`; tiles in `guided.py`). Setups store the

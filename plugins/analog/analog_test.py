@@ -191,6 +191,19 @@ class AnalogSource:
             self.rig.setc(f"SOUR:LOWD {'ON' if on else 'OFF'}", slow=True)
             self.lowd = on
 
+    def change(self, *commands):
+        """Another kind of signal, with the outputs off until its level (the last command) is set. The
+        firmware gives each kind a level of its own: 1 V for two tones, 0.5 V for polarity, whatever was
+        set before (seen in the firmware emulator, 2026-12-29). A phono stage would get that for a moment.
+        If this fails halfway, the outputs stay off."""
+        r = self.rig
+        r.setc("OUTP:SEL OFF", slow=True)
+        for c in commands:
+            ok = r.setc(c, slow=c.startswith("SOUR:FUNC"))
+        if not ok:
+            raise RuntimeError(f"the UPL refused the level ({commands[-1]}), so the outputs stay off")
+        r.setc(f"OUTP:SEL {self.CH_SEL[self.ch]}", slow=True)
+
     def clamp(self, v):
         vmax = self.rig.args.vmax
         if v > vmax:
@@ -219,23 +232,22 @@ class AnalogSource:
             setup = (("SOUR:FUNC MDIS", "SOUR:FREQ 7000 HZ", "SOUR:FREQ2 60 HZ", "SOUR:VOLT:RAT 4")
                      if kind == "SMPTE" else
                      ("SOUR:FUNC DFD", "SOUR:FREQ:DIFF 1000 HZ", "SOUR:FREQ:MEAN 19500 HZ"))
-            for c in setup:
-                r.setc(c, slow=c.startswith("SOUR:FUNC"))
+            self.change(*setup, f"SOUR:VOLT:TOT {self.clamp(v):.6g} V")
             self.twin_cur = kind
+            return
         r.setc(f"SOUR:VOLT:TOT {self.clamp(v):.6g} V", quiet=True)
 
     def multitone(self, tones, v):
         r = self.rig
         self.set_lowd(False)
-        r.setc("SOUR:FUNC MULT", slow=True)
-        r.setc("SOUR:MULT:MODE EQU")
-        r.setc(f"SOUR:MULT:COUN {len(tones)}")
-        r.setc("SOUR:RAND:SPAC:MODE ATR")      # tones snapped to FFT bins
-        r.setc("SOUR:VOLT:CRES:MODE MIN", slow=True)
-        for i, f in enumerate(tones, 1):
-            r.setc(f"SOUR:FREQ{i} {f:.2f} HZ", quiet=True)
         target = self.clamp(v)
-        amp = target / len(tones)
+        amp = target / len(tones)              # together never above the target; raised below
+        self.change("SOUR:FUNC MULT", "SOUR:MULT:MODE EQU", f"SOUR:MULT:COUN {len(tones)}",
+                    "SOUR:RAND:SPAC:MODE ATR",             # tones snapped to FFT bins
+                    "SOUR:VOLT:CRES:MODE MIN",
+                    *(f"SOUR:FREQ{i} {f:.2f} HZ" for i, f in enumerate(tones, 1)),
+                    f"SOUR:VOLT1 {amp:.6g} V")
+        # with the outputs on: SOUR:VOLT:TOT? answers 0 while they are off
         for _ in range(3):                     # scale the per-tone level to the total
             r.setc(f"SOUR:VOLT1 {amp:.6g} V", quiet=True)
             tot = parse(r.q("SOUR:VOLT:TOT?"))[0]
@@ -491,8 +503,7 @@ def t_check(rig, a, ctx):
     rig.spec("dc")
     # absolute polarity (universal generator's POLARITY signal)
     rig.src.set_lowd(False)
-    rig.setc("SOUR:FUNC POL", slow=True)
-    rig.setc(f"SOUR:VOLT {rig.src.clamp(a.vin):.6g} V", quiet=True)
+    rig.src.change("SOUR:FUNC POL", f"SOUR:VOLT {rig.src.clamp(a.vin):.6g} V")
     rig.settle()
     rig.func("POL")
 
@@ -1381,6 +1392,28 @@ def run_one(rig, a, rep, name, ctx):
         report_test(rep, name, header, rows, a, ctx)
 
 
+class mute_on_error:
+    """If a test breaks off, end its signal before anything else. While two tones or a multitone are selected
+    the UPL refuses SOUR:VOLT (-200, firmware emulator 2026-12-29), so go back to a sine first, with the
+    outputs off. A normal end is AnalogRig.cleanup()'s."""
+
+    def __init__(self, u):
+        self.u = u
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, et, ev, tb):
+        if et is not None:
+            try:
+                for c in ("OUTP:SEL OFF", "SOUR:FUNC SIN", f"SOUR:VOLT {MUTE_V:g} V", "OUTP:SEL CH2Is1"):
+                    self.u.write(c)
+                    self.u.query("*OPC?")          # one at a time: slow commands back to back garble the PL2303
+            except Exception as e:                 # never hide the real error
+                print(f"WARNING: could not mute the generator ({e}): look at the UPL", file=sys.stderr)
+        return False
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", help="COMn or GPIB0::20::INSTR (not needed with --dry-run)")
@@ -1542,7 +1575,7 @@ def _main(u, a, rep):
             rep.info("DUT settings", f"flat: {rig.dut.FLAT}")
     ctx = {}
     try:
-        with preserve_state(u, a.state_file, enabled=a.preserve):
+        with preserve_state(u, a.state_file, enabled=a.preserve), mute_on_error(u):
             if not a.no_reset:
                 rig.w("*CLS")      # stale errors (e.g. -420 from a VISA open) aren't *RST's
                 rig.setc("*RST", slow=True)
