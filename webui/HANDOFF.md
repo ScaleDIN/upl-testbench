@@ -6,6 +6,12 @@ How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 **Updated:** 2026-12-31 · `master` is the only branch; everything up to release `v1.1` is on GitHub.
 Quick start page: https://scaledin.github.io/upl-testbench/
 
+## The user's UPL right now (2026-12-31, evening)
+Two analyzer faults that come and go, details and suspects in `../CLAUDE.md` ("Full test on the real UPL"). Check both channels in the internal loop before trusting a reading:
+- **Channel 1:** noise and drift on the ranges below about 1 V (input or range amplifier, sheet 3; not traced).
+- **Channel 2:** distortion at low level until it has carried 1.5-3 V (relay K21 first, then K20). While it is bad, compare the 3 V and 10 V ranges and don't raise the level.
+Old `dac_test` THD+N and SINAD at every rate after the first are 1.5-2.5 dB too good: rerun the M51 and Elektor ones if they are still used.
+
 ## Next: try it on the real UPL
 Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, started from the web UI's server:
 - **Stop works:** with a 0.5 V sine or polarity signal on, the generator read back as muted (1e-20 V) about 0.4 s after Stop. Three runs, two with a signal on,
@@ -18,7 +24,13 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
   crosstalk now measures the tone, not the noise; the guided setup asks for balanced or RCA. Not tried: 24-bit, a balanced input.
 
 Still to try:
-0. **Live control, what is left:** a serial link, saving a result and stored curves with the real UPL.
+0. **Live control over RS-232** (waiting for a cable, 2026-12-31). Over GPIB everything on the page works, except that saving a result and stored curves weren't tried there.
+   - **First, in `live.py` `_open()`:** wait (`*OPC?`) between `*RST` and `SOUR:VOLT 1e-20 V`. They go out back to back, and the Prolific adapter can garble a command sent while the UPL is busy
+     (`../CLAUDE.md`, "Live bring-up results"). If the mute got lost, `OUTP ON` would put 0.5 V on the outputs. Not seen, only read in the code; over GPIB it can't happen.
+   - Cable: full null modem with RTS/CTS crossed (`../README.md`, "Serial cable"). UPL: OPTIONS, Remote via COM2, 115200 8N1, RTS/CTS. Then `python upl_capture.py --port COM2 probe`.
+   - Nothing on the generator outputs. `python tools/test_live.py --port COM2`, then the page with Input = its own generator: every tab, Stop during a sweep, Esc, Disconnect.
+   - Look for `-113` in the console (doubled letters = the adapter), and how long a spectrum of both channels takes (about 10 kB/s). For a 3-wire cable: `COM2,xon`.
+   - Afterwards set Remote via back to IEC for GPIB.
 1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
 2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
