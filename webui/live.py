@@ -195,6 +195,7 @@ class Engine:
         self.filt = self.fed = None                    # the filter routed now (None: not known); what the trace pages were set to
         self.axis = None
         self.thread = None
+        self.dark = False
 
     # ------------------------------------------------------------ called by the web server
     def holds_upl(self):
@@ -344,7 +345,7 @@ class Engine:
         try:
             self._open()
         except Exception as e:                         # noqa: BLE001 -- shown on the page
-            self._drop("Can't connect: %s" % e)
+            self._drop("Can't connect: %s%s" % (e, ". The UPL's outputs were left off (its OUTPUT OFF key)" if self.dark else ""))
             return
         while True:
             try:
@@ -404,6 +405,7 @@ class Engine:
         self.u, self.go_local = u, upl_capture.go_local
         self.rig = _rig_class(rig_mod)(self, u)
         self.sent, self.filt, self.fed, self.axis = {}, None, None, None
+        self.dark = False                              # True while the outputs are held off
         q, w = self.rig.q, self.rig.w
         idn = q("*IDN?")
         if "UPL" not in idn:
@@ -418,11 +420,14 @@ class Engine:
             if not self.saved:
                 self.say("The UPL's own setup could not be saved, so it won't come back when you disconnect", "warn")
         self.doing("Setting up")
-        self.rig.setc("OUTP OFF", slow=True)           # the OUTPUT OFF key: *RST sets 0.5 V, but leaves this off
-        w("*RST")
-        w("SOUR:VOLT 1e-20 V")
-        q("*OPC?")
-        self.rig.setc("OUTP ON", slow=True)
+        # *RST sets the generator to 0.5 V but leaves the OUTPUT OFF key alone, so the outputs only come on again when the
+        # UPL itself says that it is muted. One command at a time: some USB serial adapters garble what is sent while the UPL is busy
+        self._sure("OUTP OFF", "OUTP?", lambda r: r.strip().upper() in ("OFF", "0"))
+        self.dark = True
+        self._sure("*RST")
+        self._sure("SOUR:VOLT 1e-20 V", "SOUR:VOLT?", lambda r: (_number(r) if _number(r) is not None else 1) < 1e-6)
+        self._sure("OUTP ON")
+        self.dark = False
         self.sent = {}
         self.rig.setc("FORM ASC")
         try:
@@ -432,6 +437,16 @@ class Engine:
         self.state = "on"
         self.now = ""
         self._news()
+
+    def _sure(self, cmd, ask=None, good=None):
+        """A command that has to arrive: checked, read back when `ask` is given, and sent once more if need be."""
+        for _ in range(2):
+            if self.rig.setc(cmd, slow=True, quiet=True):
+                if not ask or good(self.rig.q(ask)):
+                    return
+            else:
+                self.rig.rejected.pop()
+        raise ValueError("the UPL didn't take %s" % cmd)
 
     def _apply(self):
         """Send what changed. The outputs are off while the kind of signal changes."""

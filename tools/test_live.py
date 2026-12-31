@@ -238,6 +238,36 @@ def simulated():
     loud = [c for c, on, level, fn in b.sim_outputs()[start:] if on and level > 0.1001]
     check("never louder than set", start < u.sent.index("*RST") and not loud, loud[:3])
 
+    a, z = u.sent.index("OUTP OFF"), u.sent.index("OUTP ON")
+    alone = [c for i, c in enumerate(u.sent[a:z + 1], a) if not c.endswith("?") and u.sent[i + 1] != "*OPC?"]
+    check("each step of the reset is waited for", not alone, alone)
+    import simupl
+    whole = simupl.SimUPL
+    for name, times in (("once", 1), ("every time", 99)):       # a serial adapter that doubles a letter of the mute
+        made, left = [], [times]
+
+        class Garbling(whole):
+            def __init__(self, *args):
+                super().__init__(*args)
+                made.append(self)
+
+            def write(self, cmd):
+                if cmd == "SOUR:VOLT 1e-20 V" and left[0]:
+                    left[0] -= 1
+                    cmd = "SOUR:VVOLT 1e-20 V"
+                super().write(cmd)
+        simupl.SimUPL = Garbling
+        try:
+            b = Bench()
+        finally:
+            simupl.SimUPL = whole
+        s = made[0]
+        if times == 1:
+            check("a mute garbled once is sent again", b.e.state == "on" and s.out == "ON" and s.s["SOUR:VOLT"] < 1e-6, (b.e.state, b.e.msg))
+            b.e.close()
+        else:
+            check("without the mute the outputs stay off", b.e.state == "off" and s.out == "OFF" and "left off" in b.e.msg, (b.e.state, s.out, b.e.msg))
+
     busy = live.Engine(busy=lambda: True)
     check("no connection while a test runs", busy.handle("connect", {"port": "COM1"})[0] == 409)
 

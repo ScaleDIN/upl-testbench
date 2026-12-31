@@ -25,8 +25,7 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
 
 Still to try:
 0. **Live control over RS-232** (waiting for a cable, 2026-12-31). Over GPIB everything on the page works, except that saving a result and stored curves weren't tried there.
-   - **First, in `live.py` `_open()`:** wait (`*OPC?`) between `*RST` and `SOUR:VOLT 1e-20 V`. They go out back to back, and the Prolific adapter can garble a command sent while the UPL is busy
-     (`../CLAUDE.md`, "Live bring-up results"). If the mute got lost, `OUTP ON` would put 0.5 V on the outputs. Not seen, only read in the code; over GPIB it can't happen.
+   - The reset is ready for it: each step is waited for, checked and sent once more if garbled, and the outputs only come on when the UPL reports that it is muted (tested with a made-up garbled mute, and twice on the real UPL over GPIB).
    - Cable: full null modem with RTS/CTS crossed (`../README.md`, "Serial cable"). UPL: OPTIONS, Remote via COM2, 115200 8N1, RTS/CTS. Then `python upl_capture.py --port COM2 probe`.
    - Nothing on the generator outputs. `python tools/test_live.py --port COM2`, then the page with Input = its own generator: every tab, Stop during a sweep, Esc, Disconnect.
    - Look for `-113` in the console (doubled letters = the adapter), and how long a spectrum of both channels takes (about 10 kB/s). For a 3-wire cable: `COM2,xon`.
