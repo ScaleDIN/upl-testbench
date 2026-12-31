@@ -2,7 +2,7 @@
 
 Verilog for an iCE40 HX8K (Olimex iCE40HX8K-EVB) between a Raspberry Pi and the UPL's ISA slot. The Pi runs the firmware
 emulator and sends bus accesses over SPI; the FPGA runs the ISA cycles, watches the interrupt lines and does DMA channel 6.
-**No hardware has been built.** The firmware runs through the simulated FPGA: `upl_emu.py --fpga sim`.
+**The Pi-FPGA link passed its speed test on real boards (2026-12-31); no adapter has been built.** The firmware runs through the simulated FPGA: `upl_emu.py --fpga sim`.
 
 | File | What |
 |---|---|

@@ -3,7 +3,7 @@
 Replaces the UPL's CPU board: an ISA slot for the riser, level shifters, and sockets for a Raspberry Pi and an Olimex iCE40HX8K-EVB,
 both plugged on **face down** (rev A had them on ribbon cables).
 **Measure the parts under "Measure before ordering" first.**
-**Run `../SPEEDTEST.md` before ordering.** Then check the paper template against the original board.
+`../SPEEDTEST.md` passed (2026-12-31). Before ordering, check the paper template against the original board.
 
 ![The board, parts side](board.png)
 

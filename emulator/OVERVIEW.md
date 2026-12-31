@@ -31,7 +31,7 @@ flowchart LR
 |---|---|---|---|---|
 | **Emulator** | runs `UPL_UI.EXE` 3.06 with faked measurement hardware | starts, draws the screen, buttons, knob and remote control work; on a Pi 4 a 10-point sweep takes 4.0 s (real UPL: 4.9 s) | anything with real hardware; most measurement functions give no value | [GUIDE.md](GUIDE.md), [reference](README.md) |
 | **FPGA logic** | the ISA bus side | in simulation the firmware runs through it; 421,237 recorded accesses replayed exactly; fits the chip | real signals and timing | [fpga/README.md](fpga/README.md) |
-| **Speed test** | measures the link between a Pi and a bare FPGA board | simulated | a run on real boards | [fpga/SPEEDTEST.md](fpga/SPEEDTEST.md) |
+| **Speed test** | measures the link between a Pi and a bare FPGA board | passed on real boards (2026-12-31): 8 s added | nothing | [fpga/SPEEDTEST.md](fpga/SPEEDTEST.md) |
 | **Adapter board**, rev B | carries the Pi and the FPGA board | drawn, KiCad's checks pass, agrees with R&S's drawings of the slot | heights, fit of the parts, heat | [fpga/adapter/README.md](fpga/adapter/README.md) |
 | **Logic analyzer** | records the bus of a *working* UPL, to check our picture of it | simulated and drawn | real signals | [fpga/ANALYZER.md](fpga/ANALYZER.md) (why), [use](fpga/analyzer/README.md), [wiring](fpga/analyzer/WIRING.md) |
 
@@ -51,7 +51,7 @@ come from a made-up signal. The [emulator guide](GUIDE.md) shows how to get the 
 ## Order of the hardware work
 Each step can stop the next one, so don't order or connect ahead of it.
 
-1. **Speed test**: a Pi 4, the Olimex board, 11 jumper wires.
+1. **Speed test**: done 2026-12-31, passed.
 2. **Measure the parts, check the paper template**: heights, sockets, holes. The list is in the [adapter guide](fpga/adapter/README.md).
 3. **Record the bus of the working UPL** with the logic analyzer. It isn't needed to build the adapter, but it is the only check of our
    assumptions before a UPL is connected to it.

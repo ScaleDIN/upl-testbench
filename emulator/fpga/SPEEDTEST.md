@@ -1,7 +1,7 @@
 # Speed test: a Raspberry Pi and the Olimex board
 
 Measures how long the Pi needs to reach the FPGA, before any adapter board is made. Nothing else is connected: the FPGA contains a
-pretend card. **Simulated only so far; `load.sh` and the wiring have not been tried.**
+pretend card. **Passed on a real Pi 4 and board (2026-12-31): 8 s added, fast enough.**
 
 You need: a Raspberry Pi 4, the Olimex iCE40HX8K-EVB, 11 female-female jumper wires of 10 cm. The Pi powers the board: GPIO1 pin 1 (+5 V) to
 Pi pin 2, GPIO1 pin 2 (ground) to Pi pin 6. Then leave the board's own power socket empty.
@@ -23,7 +23,7 @@ Connector **PGM1** on the Olimex board, 10 pins, normal 2.54 mm spacing:
 | 10 | select, flash chip | 24 (GPIO8, CE0) |
 
 ## Running it
-On the Pi, with this project copied over:
+**From an empty SD card, step by step, with scripts: [pi/README.md](pi/README.md).** By hand: on the Pi, with this project copied over:
 
     sudo raspi-config nonint do_spi 0 && sudo reboot
     sudo apt install flashrom python3-spidev
@@ -40,6 +40,14 @@ an FFT together is fast enough, above 40 s the design has to change. Limits chos
 
 Expected from the simulation: errors start between 15.6 and 25 MHz, depending on the wires. The simulated Pi needs no time of its own,
 so its 7.6 us per read is the least possible; the real Pi's figure is what this test is for.
+
+## Result on the real board (2026-12-31, one run)
+Pi 4, jumper wires, board powered by the Pi. **About 8 s added for a start, a sweep and an FFT: fast enough** (limit 15 s; the emulator itself takes about 70 s).
+- Clock: no errors in 5000 reads at each step up to 20.8 MHz, all wrong at 25 MHz. Used: 15.6 MHz.
+- Read 28.5 us on average (99 % under 30.5, slowest 112), against 7.6 us simulated: the rest is the Pi's own time. Write 5.0 us, in groups.
+- 8k FFT by DMA: 14.6 ms, data right. IRQ10 seen and gone again. The 5 V held (`throttled=0x0`).
+- Not covered: the real ISA bus of the UPL, and the firmware itself running over this link.
+- First try failed ("No EEPROM/flash device found"): PGM1 wires 9 and 10 were swapped.
 
 ## Building
 `speedtest.bin` is ready to use. To rebuild it: `sh build.sh speedfit` (placement seed 2 reaches 101.6 MHz, 100 needed; not every seed

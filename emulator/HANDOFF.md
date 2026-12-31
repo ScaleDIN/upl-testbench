@@ -2,22 +2,24 @@
 
 Where the work stands, for picking it up in a new session. The whole project on one page: `OVERVIEW.md`. How the emulator works: `GUIDE.md`; options and details: `README.md`. Hardware: `../SERPA_PERIF.md`.
 
-**Updated:** 2026-12-23 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
+**Updated:** 2026-12-31 · Goal: a Raspberry Pi running the original firmware plus an FPGA on the ISA slot, as the last
 resort if the UPL's CPU board dies (after a same Kontron module, another ETX module, a Vortex86).
 
 **Committed and pushed** to `master` (2026-12-23): everything here, with adapter rev B and the logic analyzer.
 
 ## Next
+- **Speed test passed on the real Pi 4 and Olimex board (2026-12-31):** the link adds about 8 s (limit 15), 28.5 us per read, FFT data right, IRQ10 seen. Figures: `fpga/SPEEDTEST.md`; setting up the Pi: `fpga/pi/README.md`.
+  So the speed no longer stands in the way of ordering the adapter board. Still open: the real ISA bus, and the firmware itself running over this link.
 0. **Logic analyzer for the bus of the working UPL: simulated and drawn (2026-12-23), nothing built.** How: `fpga/analyzer/README.md`; building, cables, recordings: `BUILD.md`, `WIRING.md`, `RECORDING.md` there; why, and the bench plan:
    `fpga/ANALYZER.md`. Next, for the user: measure the thickness of the cable's plug when it arrives (8.4 mm between the slots; room beside the riser and cable length are fine on the photos), compare a real 2x20 1.27 mm SMD header with the pads, then order the
-   two boards. When the parts are here: step 3 in `ANALYZER.md`. Ordered: HX8K, HX1K, iCE40-DIO, 4 ribbon cables. Still to buy: a 20-way and a 14-way 2.54 mm ribbon, a 5 V supply for the HX1K. Waiting for them: `fpga/SPEEDTEST.md`.
+   two boards. When the parts are here: step 3 in `ANALYZER.md`. Ordered: HX8K, HX1K, iCE40-DIO, 4 ribbon cables. Still to buy: a 20-way and a 14-way 2.54 mm ribbon, a 5 V supply for the HX1K.
    **The six-layer riser turned out expensive (2026-12-23): `analyzer/riser_a` has header A only and 4 layers; that is the one to order, after the measuring.** Not ordered yet.
    Tools: Yosys and nextpnr are pip packages (`yowasp-yosys`, `yowasp-nextpnr-ice40`), compiler `CXX="zig c++"` (fails now and then: run it again),
    KiCad 10, `PYTHON=py`. The user's service manuals are a zip in `external/manuals`; slot and display are on PDF pages 15, 25, 26 and 39 of Service Manual Vol. 2.
    **Adapter rev B, waiting for parts.** Pi and Olimex board plug on face down; the user wants the Pi's USB and LAN sockets reachable (right edge, plenty of room there and
    behind the adapter). Details, chosen parts and what to measure: `fpga/adapter/README.md`. **Don't order the adapter before:**
    a) the paper template fits the original board, the ISA socket and a Pi laid on it face down (Pi dimensions were typed in from memory);
-   b) `fpga/SPEEDTEST.md` passes on the real boards;
+   b) `fpga/SPEEDTEST.md` passes on the real boards: **done 2026-12-31**;
    c) the gap of an Olimex header in its 1.27 mm socket is measured, its headers have no plastic wall, and the parts outside the openings are lower than the gap;
    d) the tall Pi header is measured: pins out of the frame by 2.3 mm or more, and the Pi's height, which sets the spacers.
    If a height is wrong: change `CUTS` in `place.py`, run `assign.py` only if a socket or an opening moved, then `PYTHON=py sh build.sh` (about 1.5 minutes).
@@ -25,7 +27,7 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 1. Speed on a Pi 4 is good enough now (sweep as fast as the real UPL). INT 1Ah and INT 16h in C were tried on
    2026-12-23 and undone: no gain (idle polling, see `README.md`). If ever more is needed: port and VGA callbacks; first measure how much of their time is waiting.
 2. The FPGA logic is written and simulated (`fpga/README.md`). The firmware runs through it (`--fpga sim`).
-   With an Olimex board and a Pi: run `fpga/SPEEDTEST.md` (simulated, never tried on hardware)
+   With an Olimex board and a Pi: run `fpga/SPEEDTEST.md` (passed 2026-12-31)
    before ordering an adapter board. The board itself is drawn and checked in
    KiCad: `fpga/adapter/README.md`. Without hardware left: mount a USB stick for `--adrive` by itself,
    a sound for `BEEP` (a Pi pin and a buzzer).
@@ -36,7 +38,7 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
   (2026-12-23). To save SPI time: skip screen memory reads that aren't followed by a write.
 - **Adapter compared with R&S's drawings** (Service Manual Vol. 2): slot X6, pin for pin.
 - **Adapter board rev B drawn** (2026-12-23; both boards plug on face down, heights still to be measured, see its README): schematic, 4-layer board, order files, all made by `fpga/adapter/build.sh`. KiCad finds no errors. Not built.
-- **Speed test** for a Pi and a bare Olimex board: simulated only.
+- **Speed test** for a Pi and a bare Olimex board: passed on the real boards, 8 s added.
 - **BIOS and video BIOS saved** from the real UPL over GPIB, MD5 checked: `results/BIOS` (details in `fpga/README.md`).
 - **`.BAS` macros run** (`--basic`): R&S's DOS drivers are loaded and run. `bench.py --basic` right, also with `--fpga sim`.
 - **Drive A: is a folder** (`--adrive`, for a USB stick): save, load, copy and MD5 checked. Beeps are logged.
