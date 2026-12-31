@@ -18,9 +18,9 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
    KiCad 10, `PYTHON=py`. The user's service manuals are a zip in `external/manuals`; slot and display are on PDF pages 15, 25, 26 and 39 of Service Manual Vol. 2.
    **Adapter rev B, waiting for parts.** Pi and Olimex board plug on face down; the user wants the Pi's USB and LAN sockets reachable (right edge, plenty of room there and
    behind the adapter). Details, chosen parts and what to measure: `fpga/adapter/README.md`. **Don't order the adapter before:**
-   a) the paper template fits the original board, the ISA socket and a Pi laid on it face down (Pi dimensions were typed in from memory);
+   a) the paper template fits the original board and the ISA socket (a Pi and the Olimex board, face down: **look right, 2026-12-31**);
    b) `fpga/SPEEDTEST.md` passes on the real boards: **done 2026-12-31**;
-   c) the gap of an Olimex header in its 1.27 mm socket is measured, its headers have no plastic wall, and the parts outside the openings are lower than the gap;
+   c) the gap of an Olimex header in its 1.27 mm socket is measured with a real socket (about 6.7 mm expected; no plastic walls, and the other parts are low enough: **checked 2026-12-31**);
    d) the tall Pi header is measured: pins out of the frame by 2.3 mm or more, and the Pi's height, which sets the spacers.
    If a height is wrong: change `CUTS` in `place.py`, run `assign.py` only if a socket or an opening moved, then `PYTHON=py sh build.sh` (about 1.5 minutes).
    The adapter needs none of the four ribbon cables; the analyzer needs one.

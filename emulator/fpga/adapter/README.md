@@ -24,7 +24,7 @@ Changes made by hand in KiCad are overwritten by `build.sh`.
 - KiCad's electrical and design rule checks: no errors, nothing unconnected, board = schematic. A few label overlaps are left.
 - Board = `design.py` = the FPGA pin file `../hx8k-evb.pcf` (made by `make_pcf.py`). The FPGA design reaches 102 to 114 MHz with these pins (four seeds, 100 needed).
 - Every socket pin and spacer hole lies exactly under the plugged-on board's own, mirrored (`check.py`). Olimex: their board file. Pi: from the known
-  drawing, typed in by hand; **lay a Pi face down on the paper template.**
+  drawing, typed in by hand; a real Pi looked right on the paper template (2026-12-31).
 - **R&S's own drawings** (Service Manual Vol. 2, 1078.2708.01S): slot X6 (sheet 2) agrees on all 98 pins; B5 is not connected there, B7 is -15 V.
   The display chip uses SMEMR and SMEMW, and the SERPA decoder needs REFRESH high: both as drawn here. IRQ10 and DRQ6 come from one
   SERPA pin through D7, always driven, so JP1 doesn't matter for them. D7 (74HCT125, 6 mA) also pulls IOCS16 low, so its pull-up is
@@ -50,6 +50,12 @@ The openings assume these heights; none was measured. The Olimex boards are orde
 1. **Gap of the plugged 1.27 mm connectors** (Olimex header in its socket), expected 6-7 mm. The four M3 spacers must have exactly this length.
    The Olimex headers must be plain pins without a plastic wall round them.
 2. **Olimex parts outside the two openings** must be lower than that gap: buttons, coils, D1.
+
+**Measured on the real Olimex board (user, 2026-12-31):** headers are plain pins, no wall. Plastic at their foot about 2.4 mm, pins about 2.87 mm above it.
+So the gap should be about 6.7 mm (4.3 mm socket + 2.4), if the socket goes all the way down; **still to be measured with a real socket** before buying spacers.
+The fourth header, EXT4, isn't used: its pins end about 5.3 mm up, 1.4 mm short of the adapter, and only covered tracks lie under it.
+Tallest part 11 mm: the power socket. It goes through the opening (0.5 mm to spare at its right side) and about 3 mm out at the back.
+Buttons, coils and D1 are well below the gap. **Paper template: Pi and Olimex board, face down, look right on it** (user, by eye).
 
 **Space round the adapter: plenty** (user, 2026-12-23, no figures). Needed: about 8 mm behind it, where PGM1's cable plug comes through the opening, and
 about 40 mm to the right for straight USB and LAN plugs.
