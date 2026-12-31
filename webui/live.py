@@ -182,7 +182,7 @@ class Engine:
         self.running = False
         self.now = ""                                  # what it is doing
         self.msg, self.msgkind = "", ""
-        self.v = self.fno = self.hno = 0
+        self.v, self.fno, self.hno = 1, 0, 0           # a page starts at version 0, so the first poll is answered at once
         self.frame, self.frames = None, {}             # the newest, and the newest of each kind
         self.hist = collections.deque(maxlen=1800)
         self.log = collections.deque(maxlen=300)
@@ -191,6 +191,7 @@ class Engine:
         self.seen = time.time()
         self.u = self.rig = None
         self.sent = {}                                 # key -> the command last sent, see generator_plan
+        self.refused = {}                              # key -> (command, error) of settings the UPL doesn't take
         self.filt = self.fed = None                    # the filter routed now (None: not known); what the trace pages were set to
         self.axis = None
         self.thread = None
@@ -221,6 +222,7 @@ class Engine:
             return self._connect(str(body.get("port") or ""), body.get("keep") is not False)
         if what == "set":
             good, bad = clean(body)
+            self._fresh()
             self._change(good)
             return (400, {"error": "; ".join(bad)}) if bad else (200, {"ok": True})
         if what == "save":
@@ -233,6 +235,7 @@ class Engine:
         elif self.state == "stuck":
             return 409, {"error": "the UPL doesn't answer; disconnect, then connect again"}
         elif what == "run":
+            self._fresh()
             if body.get("single"):
                 self.running = False
                 self.jobs.put(("single", None))
@@ -268,6 +271,11 @@ class Engine:
         self.msg, self.msgkind = text, kind
         self._news()
 
+    def _fresh(self):
+        """An error from before doesn't stay when something is changed or started, unless it still holds."""
+        if self.state == "on" and self.msgkind == "bad" and not self.refused:
+            self.msg, self.msgkind = "", ""
+
     def doing(self, text):
         if text != self.now:
             self.now = text
@@ -286,6 +294,9 @@ class Engine:
                 s["gon"] = False                       # another connector: never switch on by itself
             if new.get("gtype") == "digital" and s["gsig"] == "lowdist":
                 s["gsig"] = "sine"
+            if s["gtype"] == "digital" and s["ain"] == "loop":
+                s["ain"] = "bal"                       # the UPL has no inside connection for it (111, live 2026-12-31)
+                limited = "The inside connection only works with the analog generator: the input is now the XLR sockets"
             if s != self.s:
                 self.s, self.dirty = s, True
             if limited:
@@ -305,6 +316,7 @@ class Engine:
             self.running = self.stop = False
             self.s["gon"] = False
             self.idn, self.opt, self.msg, self.msgkind = "", [], "", ""
+            self.refused = {}
             self.hist.clear()
             self.frame, self.frames = None, {}
             self.jobs = queue.Queue()
@@ -431,7 +443,6 @@ class Engine:
         gen, ana = generator_plan(s, "B1" in self.opt), analyzer_plan(s)
         if s["gsig"] == "lowdist" and "B1" not in self.opt:
             self.say("This UPL has no low distortion generator (UPL-B1): the standard one is used", "warn")
-        bad = []
         hard = [k for k, c, _ in gen if k in HARD and self.sent.get(k) != c]
         if s["gtype"] == "analog" and str(self.sent.get("dai", "")).endswith("HRM"):
             gen.insert(0, ("dai", "CONF:DAI BRM", True))
@@ -440,7 +451,7 @@ class Engine:
             for k in [k for k, _, _ in generator_plan(s, True)] + ["osel", "volt", "freq", "lowd"]:
                 if k not in HARD:
                     self.sent.pop(k, None)
-        bad += self._send(gen)
+        self._send(gen)
         if "inst" in hard or "dai" in hard or self.sent.get("inst2") != ana[0][1]:
             for k, _, _ in ana:                        # nothing survives a change of instrument
                 self.sent.pop(k, None)
@@ -448,22 +459,25 @@ class Engine:
         if s["ain"] == "loop":
             for k in ("ilow", "iimp"):                 # sent again when the front inputs come back
                 self.sent.pop(k, None)
-        bad += self._send(ana)
-        if bad:
-            self.say("The UPL refused: " + "; ".join("%s (%s)" % (c, e.split(";")[0].strip('"')) for c, e in bad[:3]), "bad")
+        self._send(ana)
+        now = {k: c for k, c, _ in gen + ana}
+        self.refused = {k: v for k, v in self.refused.items() if now.get(k) == v[0]}
+        if self.refused:
+            self.say("The UPL refused: " + "; ".join("%s (%s)" % (c, e.replace('"', "").split(";")[0])
+                                                     for c, e in list(self.refused.values())[:3]), "bad")
+        elif self.msg.startswith("The UPL refused:"):
+            self.say("")
         self._news()
 
     def _send(self, plan):
-        bad = []
         for k, c, slow in plan:
             if self.sent.get(k) == c:
                 continue
             if self.rig.setc(c, slow=slow, quiet=True):
-                self.sent[k] = c
+                self.refused.pop(k, None)
             else:
-                bad.append(self.rig.rejected.pop())
-                self.sent[k] = c                       # don't ask again until it changes
-        return bad
+                self.refused[k] = self.rig.rejected.pop()
+            self.sent[k] = c                           # a refused one isn't sent again until it changes
 
     def _func(self, name):
         """Select a measurement function, with the filter. The UPL keeps a filter for each function (seen live
@@ -570,10 +584,17 @@ class Engine:
                 break
         self.rig.w("DISP:TRAC:IND 0")
         if not y:
-            raise Refused("The UPL gave an empty trace")
+            raise Refused(self._why_empty())
         x = axis or x
         n = min(len(x), len(y))
         return x[:n], y[:n]
+
+    def _why_empty(self):
+        """No values in a trace. Too much signal for a fixed range does that, and sets the voltage bit (live 2026-12-31)."""
+        r, status = self.s["arange"], _number(self.rig.q("STAT:QUES:COND?"))
+        if r != "auto" and status is not None and int(status) & 1:
+            return "The signal is too high for the %g V range. Choose a higher range, or Automatic" % r
+        return "The UPL gave an empty trace"
 
     def _traces(self, key, channels):
         """The channels of the last measurement on one x axis, which is only read again when `key` changed."""

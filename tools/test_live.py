@@ -92,6 +92,9 @@ def close(a, b, tol):
 
 
 def simulated():
+    t = time.time()
+    fresh = live.Engine().snapshot(0, 0, 0, wait=3.0)
+    check("a new page gets the settings at once", time.time() - t < 1 and fresh["s"]["mode"] == "meters")
     b = Bench()
     e = b.e
     check("connect", e.state == "on" and "B1" in e.opt, e.msg)
@@ -134,6 +137,12 @@ def simulated():
     check("zoomed spectrum", f["x0"] < 1000 < f["x1"] and f["x1"] - f["x0"] < 6000, (f["x0"], f["x1"]))
     b.set(fzoom=1)
 
+    f = b.one(arange=0.3)
+    check("signal above a fixed range is explained", f is None and "too high for the 0.3 V range" in e.msg, e.msg)
+    b.set(arange=3)
+    check("the message goes when the range is changed", e.msg == "" and b.one() is not None, e.msg)
+    b.set(arange="auto")
+
     f = b.one(mode="scope", wdur=5)
     check("waveform starts at a rising edge", abs(f["y"]["1"][0]) < 0.02 < f["y"]["1"][2] and close(max(f["y"]["1"]), math.sqrt(2), 0.02), f["y"]["1"][:3])
     n = len(b.commands)
@@ -168,8 +177,18 @@ def simulated():
         r = b.one(mode="meters", gsig=sig)["r"]
         check(sig + " distortion", r.get(key) and -130 < r[key][0] < -60, r)
     b.one(gsig="noise")
+    b.set(ain="loop")
     b.set(gtype="digital")
     check("changing the output switches the generator off", e.s["gon"] is False)
+    check("no inside connection with the digital generator", e.s["ain"] == "bal" and "XLR" in e.msg and not e.refused, (e.s["ain"], e.msg))
+    b.set(ain="loop")
+    check("nor afterwards", e.s["ain"] == "bal" and not e.refused, e.s["ain"])
+    b.e.sent["range"], b.e.refused["range"] = "SENS:VOLT:RANG:AUTO ON", ("SENS:VOLT:RANG:AUTO ON", '-200,"Execution error"')
+    b.set(gfreq=2000)
+    check("a refusal stays while it holds", e.msg.startswith("The UPL refused: SENS:VOLT:RANG:AUTO ON"), e.msg)
+    b.set(arange=1, gfreq=1000)
+    check("and goes with its cause", e.msg == "" and not e.refused, e.msg)
+    b.set(arange="auto")
     b.set(gon=True, gfs=96000, gsig="sine", gdb=0)
     r = b.one()["r"]
     check("digital generator, 0 dBFS", close(r["RMS"][0], 2.0, 0.01), r["RMS"])

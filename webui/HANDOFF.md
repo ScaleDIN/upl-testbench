@@ -18,7 +18,7 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
   crosstalk now measures the tone, not the noise; the guided setup asks for balanced or RCA. Not tried: 24-bit, a balanced input.
 
 Still to try:
-0. **Live control, what is left** (first run on the real UPL 2026-12-31, GPIB, engine only, see Done): the page itself in the browser, the digital generator, serial.
+0. **Live control, what is left:** a serial link, saving a result and stored curves with the real UPL.
 1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
 2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
@@ -27,6 +27,8 @@ Still to try:
 - **Every script resets with the outputs off** (2026-12-31, `upl_capture.reset_upl()`), not only Live control and the analog test. Measured on the real outputs the same day, see `../CLAUDE.md`.
 - **Leftover filters** (2026-12-31): the UPL keeps a filter per function, so `dac_test` THD+N stayed A-weighted after the first dynamic range test.
   Fixed in `../rig.py`, checked by `../tools/test_filters.py`.
+- **Live control page used on the real UPL** (2026-12-31, GPIB; digital output decoded on a scope). Fixed what that showed: blank page before Connect, unlabelled tiles, wrong frequencies after a stopped sweep,
+  the inside connection with the digital generator, errors that stayed, and a signal too high for a fixed range (now explained).
 - **Live control on the real UPL** (2026-12-31): all analog pages, spectrum and waveform of both channels, the UPL's own sweep, the setup put back. The scope saw no more than the set level.
   Fixed: a filter that was switched off came back after the spectrum or waveform page.
 - **Live control** (2026-12-29): meters, spectrum, waveform, response, level sweep, console, stored curves, simulator. See `README.md`.

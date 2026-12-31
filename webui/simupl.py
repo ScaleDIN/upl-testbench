@@ -45,6 +45,7 @@ class SimUPL:
                   "SOUR:FREQ": 1000.0, "INP:TYPE": "BAL", "SENS:FUNC": "RMS", "SOUR:LOWD": "OFF", "SOUR:FREQ:MODE": "FIX",
                   "DISP:TRAC:IND": 0, "CALC:TRAN:FREQ:FFT": "S8K", "CALC:TRAN:FREQ:ZOOM": 1, "CALC:TRAN:FREQ:CENT": 1000.0,
                   "SENS:WAV:DUR": 0.005, "TRIG:SLOP": "RIS"}
+        self.over = False
         self.filt = {}                                           # function -> its filter
         self.errors = []
         self.data = [None, None]
@@ -83,6 +84,8 @@ class SimUPL:
             return self.options
         if head == "*OPC?":
             return "1"
+        if head == "STAT:QUES:COND?":
+            return "2081" if self.over else "2048"
         if head == "SYST:ERR?":
             return self.errors.pop(0) if self.errors else '0,"No error"'
         if head in ("SENS:DATA?", "SENS:DATA2?"):
@@ -125,6 +128,11 @@ class SimUPL:
         if head in ("INP:LOW", "INP:IMP") and self.s["INP:TYPE"] == "GEN2":
             self.errors.append('-200,"Execution error"')          # as the real UPL does (2026-12-31)
             return
+        if head == "INP:TYPE" and val == "GEN2" and self.s["INST"] == "D48":
+            self.errors.append('111,"Device dep error"')          # no loop for the digital generator (2026-12-31)
+            return
+        if head == "SENS:VOLT:RANG":
+            self.s["SENS:VOLT:RANG:AUTO"] = "OFF"
         if head == "SENS:FUNC":
             self._wait(0.15)
         if head == "SOUR:FUNC" and val != self.s["SOUR:FUNC"]:
@@ -235,8 +243,14 @@ class SimUPL:
     # ------------------------------------------------------------ measuring
     def _measure(self):
         s, fn = self.s, self.s["SENS:FUNC"]
+        self.over = False
         if fn == "FFT":
-            self._fft()
+            level = max(math.sqrt(sum(a * a for _, a, _ in self._signal(ch)[0])) for ch in (0, 1))
+            self.over = s.get("SENS:VOLT:RANG:AUTO") == "OFF" and level > 1.15 * float(s["SENS:VOLT:RANG"])
+            if self.over:
+                self.trace = ([], [], [])                         # "No Values", as the real UPL
+            else:
+                self._fft()
         elif fn == "WAV":
             self._wave()
         elif s["SOUR:FREQ:MODE"] == "SWE1":

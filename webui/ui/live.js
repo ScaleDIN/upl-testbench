@@ -90,7 +90,7 @@
     gch: ['Channels', [['both', 'Both'], ['1', 'Only 1'], ['2', 'Only 2']], 'One channel only shows the crosstalk to the other'],
     gfs: ['Sample rate', [[44100, '44.1 kHz'], [48000, '48 kHz'], [88200, '88.2 kHz'], [96000, '96 kHz']], '', dig],
     gbits: ['Word length', [[16, '16 bit'], [20, '20 bit'], [24, '24 bit']], '', dig],
-    ain: ['Input', [['bal', 'XLR inputs 1 and 2'], ['loop', 'Its own generator, inside']], 'The inside connection shows what the UPL itself adds. It needs no cable'],
+    ain: ['Input', (s) => [['bal', 'XLR inputs 1 and 2']].concat(dig(s) ? [] : [['loop', 'Its own generator, inside']]), 'The inside connection shows what the UPL itself adds. It needs no cable, and works with the analog generator only'],
     aband: ['Analyzer', [['A22', '22 kHz, lowest noise'], ['A100', '100 kHz']], 'The 100 kHz analyzer has about 6 dB more noise and distortion'],
     arange: ['Range', [['auto', 'Automatic'], ...[0.018, 0.03, 0.06, 0.1, 0.18, 0.3, 0.6, 1, 1.8, 3, 6, 10, 18, 30, 60, 100].map((v) => [v, sit(v, 'V')])], 'Automatic protects against overload. A fixed range is faster'],
     aimp: ['Impedance', [['R200K', '200 k\u2126'], ['R600', '600 \u2126'], ['R300', '300 \u2126']], 'At 300 and 600 \u2126 never more than 25 V', (s) => s.ain !== 'loop'],
@@ -193,7 +193,10 @@
     STAT.n++;
     Object.keys(fr.y).forEach((c) => { const y = fr.y[c], p = STAT.p[c] || (STAT.p[c] = new Array(y.length).fill(0)), m = STAT.m[c] || (STAT.m[c] = y.slice()); y.forEach((v, i) => { p[i] += v * v; if (v > m[i]) m[i] = v; }); });
   }
-  const at1k = (c) => { let k = 0; c.x.forEach((v, i) => { if (Math.abs(Math.log(v / 1000)) < Math.abs(Math.log(c.x[k] / 1000))) k = i; }); return c.y[k]; };
+  const near1k = (c) => { let k = 0; c.x.forEach((v, i) => { if (Math.abs(Math.log(v / 1000)) < Math.abs(Math.log(c.x[k] / 1000))) k = i; }); return k; };
+  const at1k = (c) => c.y[near1k(c)];
+  const hzs = (v) => (v >= 1000 ? +(v / 1000).toPrecision(3) + ' kHz' : +v.toPrecision(3) + ' Hz');
+  const ref1k = (c) => { const v = c ? c.x[near1k(c)] : 1000; return Math.abs(Math.log(v / 1000)) < 0.12 ? '1 kHz' : hzs(v); };      // a stopped or short sweep has no point there
   /* A raw curve as it is drawn. src: volts at the generator, for the gain. */
   function drawn(c, src) {
     const L = LU[view.unit]; let y = c.y, unit = 'dB', dec = 2, lane = 0;
@@ -215,7 +218,7 @@
     const L = { dBV: 'dBV', dBu: 'dBu', V: 'V' }[view.unit], log = view.unit !== 'V', scope = TAB === 'scope';
     if (scope) curves.forEach((c) => { c.x = c.x.map((v) => v * 1000); });
     const lanes = TAB === 'level' ? [{ label: 'THD+N (dB)', span: 10 }, { label: src === 'dbfs' ? 'Output, as if at 0 dBFS (dBV)' : 'Gain (dB)', span: 1 }]
-      : scope ? [{ label: 'Volts', span: 1e-6 }] : [{ label: TAB === 'response' && view.ref !== 'abs' ? (view.ref === '1k' ? 'Response, 0 dB at 1 kHz (dB)' : 'Gain (dB)') : `Level (${L})`, span: TAB === 'spectrum' ? (log ? 40 : 1e-6) : log ? 1 : 1e-4, min: TAB === 'spectrum' && log ? -170 : null }, { label: 'Distortion (dB)', span: 10 }];
+      : scope ? [{ label: 'Volts', span: 1e-6 }] : [{ label: TAB === 'response' && view.ref !== 'abs' ? (view.ref === '1k' ? `Response, 0 dB at ${ref1k(now.find((c) => c.fn === 'RMS'))} (dB)` : 'Gain (dB)') : `Level (${L})`, span: TAB === 'spectrum' ? (log ? 40 : 1e-6) : log ? 1 : 1e-4, min: TAB === 'spectrum' && log ? -170 : null }, { label: 'Distortion (dB)', span: 10 }];
     const freq = TAB === 'spectrum' || TAB === 'response', volt = TAB === 'level' && src !== 'dbfs';
     P.draw({ key: TAB + (freq && fr ? '' + (fr.zoom || 1) : ''), curves, lanes, log: TAB === 'response' || volt || TAB === 'spectrum' && !(fr && fr.zoom > 1), xlabel: freq ? 'Frequency (Hz)' : scope ? 'Time (ms)' : volt ? 'Generator (V)' : TAB === 'level' ? 'Generator (dBFS)' : 'Time (s)',
       fx: (v, exact) => (freq ? hz(v, exact) : volt ? (exact ? sit(v, 'V') : sit(+v.toPrecision(3), '').replace(' ', '')) : f(v, exact ? 3 : 1) + (exact ? scope ? ' ms' : TAB === 'level' ? ' dBFS' : ' s' : '')),
@@ -231,6 +234,10 @@
   const other = (v) => (!ok(v) ? '' : view.unit === 'V' ? f(db(v), 2) + ' dBV' : sit(v, 'V'));
   const pct = (d) => (ok(d) ? (100 * Math.pow(10, d / 20)).toPrecision(3) + ' %' : '');
   const table = (title, headr, rows) => `<div><h3>${esc(title)}</h3><table><tr>${headr.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const TILES = { spectrum: ['Highest line', 'Its level', 'Harmonics (THD)', 'Largest harmonic', 'Noise per line', 'Mains hum'],
+    scope: ['Channel 1: top', 'Channel 1: bottom', 'Channel 1: r.m.s.', 'Channel 2: top', 'Channel 2: bottom', 'Channel 2: r.m.s.'],
+    response: ['Level at 1 kHz', 'Flat within', 'Lower \u22123 dB', 'Upper \u22123 dB', 'Channel 2 to 1', 'Worst THD+N'],
+    level: ['Best THD+N', 'Output there', 'Gain', 'Output at 0.1 %', 'Output at 1 %', 'Highest output'] };
   function results(fr, now) {
     let t = [], tb = '';
     if (TAB === 'meters') {
@@ -242,6 +249,7 @@
       const keys = ['RMS', 'THDN', 'THD', 'MDIS', 'DFD', 'DC', 'FREQ'].filter((k) => HIST.some((q) => q[k]));
       const cell = (k, v) => (!ok(v) ? '\u2014' : k === 'RMS' ? level(v).join(' ') : k === 'DC' ? sit(v, 'V') : k === 'FREQ' ? minus((+v.toPrecision(7)).toString()) + ' Hz' : f(v, 2) + ' dB');
       [0, 1].forEach((c) => { tb += table(`Channel ${c + 1}, ${HIST.length} readings`, ['', 'Now', 'Middle', 'Lowest', 'Highest'], keys.map((k) => { const v = HIST.map((q) => q[k] && q[k][c]).filter(ok).sort((a, b) => a - b); return [FN[k], cell(k, r[k] && r[k][c]), cell(k, v[v.length >> 1]), cell(k, v[0]), cell(k, v[v.length - 1])]; })); });
+    } else if (!fr) {                                           // nothing measured on this page yet
     } else if (TAB === 'spectrum') {
       const tones = !(fr.set.gon && !sine(fr.set)), A = now.map((c) => analyse(c, tones)), a = A[0];
       if (a) {
@@ -257,10 +265,10 @@
     } else {
       const lv = now.filter((c) => c.fn === 'RMS'), th = now.filter((c) => c.fn === 'THDN');
       if (TAB === 'response' && lv.length) {
-        const d = lv.map((c) => { const r = at1k(c), y = c.y.map((v) => db(v / r)), g = y.filter((v, i) => ok(v) && c.x[i] >= 20 && c.x[i] <= 20000); return { r, spread: g.length ? Math.max(...g) - Math.min(...g) : null, lo: edge(c.x, y, -1), hi: edge(c.x, y, 1), y, x: c.x }; });
+        const d = lv.map((c) => { const r = at1k(c), y = c.y.map((v) => db(v / r)), g = y.filter((v, i) => ok(v) && c.x[i] >= 20 && c.x[i] <= 20000); return { r, g: c.x.filter((v) => v >= 20 && v <= 20000), spread: g.length ? Math.max(...g) - Math.min(...g) : null, lo: edge(c.x, y, -1), hi: edge(c.x, y, 1), y, x: c.x }; });
         const w = th.map((c) => worst(c)), e = d[0], l = level(e.r);
-        t = [tile('Level at 1 kHz', l[0], l[1], fr.set.gtype === 'analog' ? 'gain ' + f(db(e.r / fr.set.gvolt), 2) + ' dB' : other(e.r)), tile('Flat within', f(e.spread, 2), 'dB', '20 Hz to 20 kHz, channel 1'), tile('Lower \u22123 dB', e.lo ? hz(e.lo, true).split(' ')[0] : '\u2014', e.lo ? hz(e.lo, true).split(' ')[1] : '', e.lo ? '' : 'not reached'),
-          tile('Upper \u22123 dB', e.hi ? hz(e.hi, true).split(' ')[0] : '\u2014', e.hi ? hz(e.hi, true).split(' ')[1] : '', e.hi ? '' : 'not reached'), tile('Channel 2 to 1', d[1] ? f(db(d[1].r / e.r), 3) : '\u2014', d[1] ? 'dB' : '', 'at 1 kHz'), tile('Worst THD+N', w[0] ? f(w[0][1], 1) : '\u2014', w[0] ? 'dB' : '', w[0] ? 'at ' + hz(w[0][0], true) : 'not measured')];
+        t = [tile('Level at ' + ref1k(lv[0]), l[0], l[1], fr.set.gtype === 'analog' ? 'gain ' + f(db(e.r / fr.set.gvolt), 2) + ' dB' : other(e.r)), tile('Flat within', f(e.spread, 2), 'dB', e.g.length ? `${hzs(e.g[0])} to ${hzs(e.g[e.g.length - 1])}, channel 1` : 'no points from 20 Hz to 20 kHz'), tile('Lower \u22123 dB', e.lo ? hz(e.lo, true).split(' ')[0] : '\u2014', e.lo ? hz(e.lo, true).split(' ')[1] : '', e.lo ? '' : 'not reached'),
+          tile('Upper \u22123 dB', e.hi ? hz(e.hi, true).split(' ')[0] : '\u2014', e.hi ? hz(e.hi, true).split(' ')[1] : '', e.hi ? '' : 'not reached'), tile('Channel 2 to 1', d[1] ? f(db(d[1].r / e.r), 3) : '\u2014', d[1] ? 'dB' : '', 'at ' + ref1k(lv[0])), tile('Worst THD+N', w[0] ? f(w[0][1], 1) : '\u2014', w[0] ? 'dB' : '', w[0] ? 'at ' + hz(w[0][0], true) : 'not measured')];
         tb = table('Measured points', ['Frequency', ...lv.map((c) => `Level ${c.ch}`), ...th.map((c) => `THD+N ${c.ch}`)], thin(e.x.length).map((i) => [hz(e.x[i], true), ...lv.map((c) => level(c.y[i]).join(' ')), ...th.map((c) => (ok(c.y[i]) ? f(c.y[i], 1) + ' dB' : '\u2014'))]));
       } else if (TAB === 'level' && lv.length) {
         const c = lv[0], q = th[0], at = (v) => (fr.sweep === 'dbfs' ? f(v, 1) + ' dBFS' : sit(v, 'V')); let b = -1; q.y.forEach((v, i) => { if (ok(v) && (b < 0 || v < q.y[b])) b = i; });
@@ -271,7 +279,7 @@
         tb = table('Measured points', ['Generator', ...lv.map((r) => `Output ${r.ch}`), ...th.map((r) => `THD+N ${r.ch}`)], thin(c.x.length).map((i) => [at(c.x[i]), ...lv.map((r) => level(r.y[i]).join(' ')), ...th.map((r) => (ok(r.y[i]) ? f(r.y[i], 1) + ' dB' : '\u2014'))]));
       }
     }
-    while (t.length < 6) t.push(tile('\u00a0', '\u2014', '', ''));
+    while (t.length < 6) t.push(tile((TILES[TAB] || [])[t.length] || '\u00a0', '\u2014', '', ''));
     $('tiles').innerHTML = t.join(''); $('tables').innerHTML = tb || '<p class="mut">The numbers appear here.</p>';
   }
   const thin = (n) => { const st2 = Math.ceil(n / 40); return Array.from({ length: n }, (_, i) => i).filter((i) => i % st2 === 0 || i === n - 1); };
