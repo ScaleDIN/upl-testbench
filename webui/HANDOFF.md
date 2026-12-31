@@ -19,7 +19,6 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
 
 Still to try:
 0. **Live control, what is left** (first run on the real UPL 2026-12-31, GPIB, engine only, see Done): the page itself in the browser, the digital generator, serial.
-   Small bug: with `Input` = its own generator, `INP:LOW` and `INP:IMP` are refused (`-200`) and the page shows an error; the readings are right.
 1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
 2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.

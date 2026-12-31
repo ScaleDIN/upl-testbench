@@ -155,9 +155,11 @@ def level_text(s):
 
 def analyzer_plan(s):
     r = s["arange"]
+    # the internal loop has no ground or impedance setting: the UPL refuses them there (-200, live 2026-12-31)
+    front = [] if s["ain"] == "loop" else [("ilow", "INP:LOW " + ("GRO" if s["alow"] == "ground" else "FLO"), False),
+                                           ("iimp", "INP:IMP " + s["aimp"], False)]
     return [("inst2", "INST2 " + s["aband"], True), ("itype", "INP:TYPE " + ("GEN2" if s["ain"] == "loop" else "BAL"), True),
-            ("isel", "INP:SEL CH2Is1", True), ("ilow", "INP:LOW " + ("GRO" if s["alow"] == "ground" else "FLO"), False),
-            ("iimp", "INP:IMP " + s["aimp"], False),
+            ("isel", "INP:SEL CH2Is1", True)] + front + [
             ("range", "SENS:VOLT:RANG:AUTO ON" if r == "auto" else "SENS:VOLT:RANG %g V" % r, False),
             ("s2", "SENS2:FUNC 'OFF'", False), ("s3", "SENS3:FUNC 'FREQ'", False)]
 
@@ -443,6 +445,9 @@ class Engine:
             for k, _, _ in ana:                        # nothing survives a change of instrument
                 self.sent.pop(k, None)
             self.rig.func_cur = None
+        if s["ain"] == "loop":
+            for k in ("ilow", "iimp"):                 # sent again when the front inputs come back
+                self.sent.pop(k, None)
         bad += self._send(ana)
         if bad:
             self.say("The UPL refused: " + "; ".join("%s (%s)" % (c, e.split(";")[0].strip('"')) for c, e in bad[:3]), "bad")

@@ -122,6 +122,9 @@ class SimUPL:
         if head in ("SOUR:VOLT", "SOUR:VOLT:TOT") and val > (1.0 if "FS" in arg else 20.0):
             self.errors.append('-222,"Data out of range"')
             return
+        if head in ("INP:LOW", "INP:IMP") and self.s["INP:TYPE"] == "GEN2":
+            self.errors.append('-200,"Execution error"')          # as the real UPL does (2026-12-31)
+            return
         if head == "SENS:FUNC":
             self._wait(0.15)
         if head == "SOUR:FUNC" and val != self.s["SOUR:FUNC"]:

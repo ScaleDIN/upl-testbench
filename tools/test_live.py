@@ -117,7 +117,13 @@ def simulated():
     b.set(gfreq=1000)
     r = b.one(ain="loop")["r"]
     check("loopback shows the generator itself", close(r["RMS"][0], 0.5, 0.0005) and r["THDN"][0] < noisy, r)
+    e.msgkind = ""
+    b.set(aband="A100", alow="ground")          # all of it is sent again; the loop has no ground or impedance setting
+    check("nothing refused on the loop", e.msgkind != "bad", e.msg)
     b.set(ain="bal")
+    check("the ground setting arrives when the inputs come back", e.u.s.get("INP:LOW") == "GRO" and e.u.s.get("INP:IMP") == "R200K",
+          (e.u.s.get("INP:LOW"), e.u.s.get("INP:IMP")))
+    b.set(alow="float", aband="A22")
 
     f = b.one(mode="spectrum", fsize="S8K", fch="both")
     y = f["y"]["1"]
