@@ -46,4 +46,4 @@ From the drawings; **nothing here has been tried on hardware yet.** What it is a
 **Every time: analyzer on first, then the UPL. Off in the other order.**
 
 ## Before ordering the riser
-Measure the 40-way ribbon's plug: it must fit in the 8.4 mm between the two slots. Compare a real 2x20 1.27 mm SMD header with the pads.
+The 40-way ribbon's plug fits (3.09 mm of 8.4 mm). Compare a real 2x20 1.27 mm SMD header with the pads.

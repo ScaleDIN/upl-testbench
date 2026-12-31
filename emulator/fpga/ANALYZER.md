@@ -11,12 +11,12 @@ Replace the riser between the CPU board and the Digital Board by one with test c
   [bvksound's riser](https://github.com/bvksound/UPL-Miscellaneous/tree/main/ISA%20INTERCONNECT), checked straight through.
 - When plugged in, about **8.4 mm of it stays visible** between the two slots (39 mm standoffs, two slots of 15.3 mm). A 2x20 SMD header with
   1.27 mm spacing fits there: its pads span 6.3 mm.
-- Put it on the side that has row B at the CPU board's end (the slots face each other, so at the other end the same side has row A), towards the CPU board's left edge: 14 mm to the edge, then open space for the cable.
+- Put it on the side that has row B at the CPU board's end (the slots face each other, so at the other end the same side has row A), towards the CPU board's left edge: about 17 mm to the edge, then open space for the cable (the floppy drive's side).
 - **Room there (user's photos, measured against the slot's length, about 10 % accurate):** about 30 mm free between the CPU board's edge and the floppy ribbon
   (opposite header B), more opposite header A. Below only flat parts. The standoffs are beyond the ends of the headers. The header of the riser with
   header A only (`analyzer/riser_a`, 4 layers) sits about where header B is on the other one.
-- **Cable, 10 cm:** long enough. One cable, one side: out 14 mm, up about 20 mm past the CPU board's edge, about 6 cm left over. If its plug leads it off downwards it has to turn
-  under the plug first: about 4 cm left. The cable board then sits above or beside the CPU board, on something insulating; the DIO, HX1K and Pi outside the case.
+- **Cable, 10 cm:** long enough. One cable, one side: out 17 mm, up about 20 mm past the CPU board's edge, about 6 cm left over. If its plug leads it off downwards it has to turn
+  under the plug first: about 4 cm left. From a photo of the plug (2026-12-31): with the coloured wire at pin 1 it leads off upwards, so no turn is needed. The cable board then sits above or beside the CPU board, on something insulating; the DIO, HX1K and Pi outside the case.
 - **470 ohm in series with every tapped line, as near to the contacts as they fit.** They keep a short in the cable, or a wrong setting of the DIO, from stopping the
   bus or hurting the UPL.
 - Tap no power pin. B7 is -15 V: only straight through, with extra distance.
@@ -58,6 +58,6 @@ trigger. SPI over PGM1 with the flash chip asleep. The trigger is one line reach
 
 ## Order of work
 1. Done: analyzer logic and Pi program, tested in simulation against `tb.cpp`.
-2. Done: riser and cable board in KiCad. **Before ordering:** the plug's thickness (8.4 mm between the slots), and the header's real size, against `analyzer/riser`.
+2. Done: riser and cable board in KiCad. The plug fits (3.09 mm wide, 8.4 mm free). **Before ordering:** the header's real size, against `analyzer/riser`.
 3. On the bench (step by step: `analyzer/WIRING.md`): load the FPGA **before** the DIO is connected (Olimex's demo drives two of its lines), DIO jumpers, VDD, then known signals from the HX8K board running `speedtest`.
 4. In the UPL: first the new riser alone, without cable: does it start and pass its self-test? Then the cable.

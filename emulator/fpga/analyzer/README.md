@@ -83,4 +83,4 @@ Words stay in the SRAM until they are freed, so a damaged transfer is simply rep
 | Cables | the 40-way Olimex one; a 20-way and a 14-way IDC cable, 2.54 mm, as short as possible (no grounds between their wires): Olimex has CABLE-IDC20-15CM and CABLE-IDC14-15CM |
 
 Checked: KiCad's rules (no errors; one track end 0.14 mm too long), board = schematic = `signals.py`, contact 1 on the same side as on bvksound's board.
-**Not checked:** that the plug of the 40-way cable fits between the slots (8.4 mm), and the header's real pads. Room beside the riser and the 10 cm length look fine on photos: `../ANALYZER.md`.
+The 40-way cable's plug is 3.09 mm wide (measured), so it fits between the slots (8.4 mm). **Not checked:** the header's real pads, and that the ribbon clears the slot's body (about 3.7 mm above the riser). Room beside the riser and the 10 cm length look fine on photos: `../ANALYZER.md`.

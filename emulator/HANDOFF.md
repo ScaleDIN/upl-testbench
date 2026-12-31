@@ -11,7 +11,7 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 - **Speed test passed on the real Pi 4 and Olimex board (2026-12-31):** the link adds about 8 s (limit 15), 28.5 us per read, FFT data right, IRQ10 seen. Figures: `fpga/SPEEDTEST.md`; setting up the Pi: `fpga/pi/README.md`.
   So the speed no longer stands in the way of ordering the adapter board. Still open: the real ISA bus, and the firmware itself running over this link.
 0. **Logic analyzer for the bus of the working UPL: simulated and drawn (2026-12-23), nothing built.** How: `fpga/analyzer/README.md`; building, cables, recordings: `BUILD.md`, `WIRING.md`, `RECORDING.md` there; why, and the bench plan:
-   `fpga/ANALYZER.md`. Next, for the user: measure the thickness of the cable's plug when it arrives (8.4 mm between the slots; room beside the riser and cable length are fine on the photos), compare a real 2x20 1.27 mm SMD header with the pads, then order the
+   `fpga/ANALYZER.md`. Next, for the user: the cable's plug fits (3.09 mm wide, 8.4 mm between the slots); measure how high the ribbon sits on it (room beside the riser and cable length are fine on the photos), compare a real 2x20 1.27 mm SMD header with the pads, then order the
    two boards. When the parts are here: step 3 in `ANALYZER.md`. Ordered: HX8K, HX1K, iCE40-DIO, 4 ribbon cables. Still to buy: a 20-way and a 14-way 2.54 mm ribbon, a 5 V supply for the HX1K.
    **The six-layer riser turned out expensive (2026-12-23): `analyzer/riser_a` has header A only and 4 layers; that is the one to order, after the measuring.** Not ordered yet.
    Tools: Yosys and nextpnr are pip packages (`yowasp-yosys`, `yowasp-nextpnr-ice40`), compiler `CXX="zig c++"` (fails now and then: run it again),

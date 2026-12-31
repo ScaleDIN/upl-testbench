@@ -6,7 +6,7 @@ with the emulator. `riser/` has headers A and B and 6 layers: also bus timing an
 **Neither board has been made yet.** This guide comes from the board files. Connecting everything afterwards: `WIRING.md`.
 
 ## Before ordering
-1. **Measure the 40-way ribbon's plug.** It must fit in the 8.4 mm between the two slots, pushed onto a header on the riser.
+1. The 40-way ribbon's plug fits: 3.09 mm wide (user, 2026-12-31), 8.4 mm free between the slots. **Still to measure:** how far the ribbon is above the plug's face with the holes.
 2. **Lay a real 2x20, 1.27 mm SMD header on a 1:1 print of the riser.** The pads are 0.35 mm shorter on the inside than KiCad's standard ones.
    The header must be the upright kind without a plastic wall.
 
