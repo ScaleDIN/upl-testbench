@@ -13,12 +13,16 @@ both plugged on **face down** (rev A had them on ribbon cables).
 | `upl_adapter_schematic.pdf` | schematic, one A1 sheet |
 | `upl_adapter_gerbers.zip` | for the PCB maker: **145 x 173 mm, 4 layers, 1.6 mm**, tracks and gaps 0.2 mm, smallest hole 0.3 mm |
 | `paper_template_1to1.pdf` | print at 100 % and lay it on the original board |
-| `parts.csv` | parts list, with cables and spacers |
+| `parts.csv` | parts list, with cables and spacers. **Where to buy: [../SHOPPING.md](../SHOPPING.md)** |
 | `place.py` | where the two plugged-on boards sit, and the openings |
 | `assign.py` | chooses the FPGA pins for short tracks (`header_use.py`); run it by hand after moving things |
+| `make_fp.py` | our own footprints: SMD fuse holder and electrolytics with groups of vias, oscillator in three sizes, buzzer |
 | `design.py` | **the source**: parts and connections. `sh build.sh` makes everything else from it, including the routing |
 
 Changes made by hand in KiCad are overwritten by `build.sh`.
+
+**Changed 2026-12-31:** fuse, electrolytics and data pull-ups (16 single resistors instead of two networks) are SMD, the oscillator fits in three sizes, the buzzer's pins
+are 6.5 mm apart. All checks below were run again.
 
 ## Checked (2026-12-23)
 - KiCad's electrical and design rule checks: no errors, nothing unconnected, board = schematic. A few label overlaps are left.
@@ -66,7 +70,7 @@ be cut away for them. They end about flush with the right edge; HDMI and USB-C f
 A heatsink up to about 10 mm fits between Pi and adapter.
 
 ## How it works
-- **Power:** +5 V from the slot. F1 (4 A) only protects the computer board, which gets it over J6 or the terminals J7. The Olimex board gets 5 V over its
+- **Power:** +5 V from the slot. F1 (4 A slow, a small SMD fuse in its holder: it can be replaced) only protects the computer board, which gets it over J6 or the terminals J7. The Olimex board gets 5 V over its
   sockets: **don't use its own power socket at the same time.** Its regulator makes the 3.3 V for the level shifters.
 - **Level shifters stay off** until the FPGA runs and pulls their enable low through Q1. Until then resistors hold the strobes idle and RESETDRV active.
 - **31 unused header pins** are driven low by the FPGA.
@@ -92,6 +96,11 @@ same opening to J5. Not tried with real parts.
 | 9 | clock | 23, through 33 ohm |
 | 10 | select, flash chip | 24 (JP3) |
 
+## The oscillator X1: fit one of three
+14.31818 MHz, **5 V**. The place takes a 14-pin can, an 8-pin can (towards the left, pin 1 on the square pad) or a 7 x 5 mm SMD part (pin 1 next to the square pad).
+Under a metal can the SMD pads are bare, one of them +5 V: put a piece of heat-proof tape there first. Pin 1 stays unconnected; parts with an enable pin there usually run
+when it is open: check its data sheet.
+
 ## Solder jumpers
 | | As made | Other way |
 |---|---|---|
@@ -103,7 +112,7 @@ JP2 and JP3 are for computer boards with other SPI selects. Such a board also ne
 Raspberry Pi tool. ROCK 4 boards may share these pins with a flash chip of their own; not checked further.
 
 ## Putting it together
-1. Solder the flat parts first (U1-U9, 0805).
+1. Solder the flat parts first (U1-U9, 0805, F1, C1, C2: their + is on the left).
 2. **J2-J4 together:** plug the three sockets onto the Olimex board, put it on its spacers, screw it down, then solder the sockets from the back. Soldered one by
    one they may not line up. Take the board off again, pulling evenly at both ends.
 3. Then the tall parts. J6: plug the tall header onto the Pi, screw the Pi down on its spacers, then solder the pins from the back.

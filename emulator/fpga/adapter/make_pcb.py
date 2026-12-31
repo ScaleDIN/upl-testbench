@@ -17,7 +17,7 @@ P.update(J6=(*pi_pin(1), 90), J5=(FPGA[0] + 45.81, 77.7, 270))
 P.update(H1=(7.15, 10.5, 0), H2=(131.15, 10.5, 0), H3=(7.15, 165.5, 0), H4=(131.15, 165.5, 0))
 for i, (x, y) in enumerate(PI_HOLES): P["H%d" % (i + 5)] = (x, y, 0)
 for i, (x, y) in enumerate(FPGA_HOLES): P["H%d" % (i + 9)] = (x, y, 0)
-P.update(X1=(18, 13.5, 0), C1=(42, 9, 0), F1=(51, 9, 0), C2=(79, 9, 0), J7=(91, 9.5, 0), LS1=(105.5, 8.5, 0), Q2=(120.5, 4.2, 0), D1=(120.5, 8.2, 0), D2=(104, 167.5, 0), Q1=(45.5, 158.5, 0))
+P.update(X1=(18, 13.5, 0), C1=(44, 9, 0), F1=(61.5, 9, 0), C2=(77.5, 9, 0), J7=(91, 9.5, 0), LS1=(105.5, 8.5, 0), Q2=(120.5, 4.2, 0), D1=(120.5, 8.2, 0), D2=(104, 167.5, 0), Q1=(45.5, 158.5, 0))
 
 def slot_y(net):
     for k, n in C["J1"]["pins"].items():
@@ -26,7 +26,9 @@ R = {r: c for r, c in C.items() if r[0] == "R" and r[1].isdigit()}
 left = sorted((slot_y([n for n in c["pins"].values() if n not in (V5, GND, "IRQ_PULL")][0]), r) for r, c in R.items() if c["block"] == "pull")
 y = 21.0
 for i, (t, r) in enumerate(left): y = max(y, min(t - 1, 156 - 4.55 * (len(left) - 1 - i))) if i else 21.0; P[r] = (8.6, y, 0); y += 4.55
-P["RN1"] = (3, 27, 270); P["RN2"] = (3, 126, 270); P["JP1"] = (4, 80, 90)
+data = [r for r, c in R.items() if c["block"] == "data"]
+for i, r in enumerate(data): P[r] = (3, (27 if i < 8 else 126 - 8 * 2.4) + 2.4 * i, 0)
+P["JP1"] = (4, 80, 90)
 # between slot and chips: series resistors and the chips' capacitors, as near as possible to where they belong
 mid = []
 for r, c in R.items():
@@ -77,7 +79,7 @@ for ref, c in C.items():
     f.Value().SetVisible(False); t = f.Reference(); size = 0.8 if ref[0] in "RCDQ" and ref[1].isdigit() else 1.0
     t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size))); t.SetTextThickness(mm(size * 0.15)); t.SetTextAngleDegrees(0)
     if ref[0] == "U": t.SetPosition(pt(43.6, y))
-    elif ref[:2] == "RN": t.SetPosition(pt(3, y - 2.6))
+    elif ref in data: t.SetPosition(pt(5.8, y))
     elif ref == "JP1": t.SetPosition(pt(4, y + 3.6))
     elif ref in ("R39", "R40"): t.SetPosition(pt(x + 2.6, y))
     elif ref[0] == "J" and ref in ("J2", "J3", "J4"): t.SetPosition(pt(x + 5, y + 1))

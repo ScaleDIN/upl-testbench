@@ -68,8 +68,9 @@ int main(int ac, char **av) {
     sort(L.begin(), L.end(), [&](Net *a, Net *b) { return a->plane != b->plane ? a->plane : span(a) < span(b); });
     vector<char> goalv[2]; goalv[0].assign(N, 0); goalv[1].assign(N, 0); const vector<char> *goal[2] = {&goalv[0], &goalv[1]}; int fails = 0;
     auto cells = [&](int i) { vector<Item> o; auto &p = P[i]; int X = lround(p.x / G), Y = lround(p.y / G); o.push_back({0, X, Y}); if (p.th) o.push_back({1, X, Y}); return o; };
+    auto ownVias = [&](int i) { int n = 0; for (auto &p : P) n += p.th && !p.np && p.ref == P[i].ref && p.num == P[i].num; return n > 2; };     // the footprint brings its own (make_fp.py)
     auto route = [&](Net &t) { vector<int> left = t.pads;
-        if (t.plane) { planeOf = t.name == "+5V_PI" ? 2 : t.name == "+5V" ? 1 : 0; for (int i : left) if (!P[i].th) { vector<Item> s = cells(i), path; if (search(t, s, goal, 0, 0, 0, 0, path)) t.paths.push_back(path); else { fails++; printf("no plane via for %s.%s\n", P[i].ref.c_str(), P[i].num.c_str()); } } return; }
+        if (t.plane) { planeOf = t.name == "+5V_PI" ? 2 : t.name == "+5V" ? 1 : 0; for (int i : left) if (!P[i].th && !ownVias(i)) { vector<Item> s = cells(i), path; if (search(t, s, goal, 0, 0, 0, 0, path)) t.paths.push_back(path); else { fails++; printf("no plane via for %s.%s\n", P[i].ref.c_str(), P[i].num.c_str()); } } return; }
         vector<Item> tree = cells(left[0]); double cx = P[left[0]].x, cy = P[left[0]].y; left.erase(left.begin());
         while (left.size()) { int bi = 0; double bd = 1e9; for (size_t k = 0; k < left.size(); k++) for (auto &q : tree) { double d = fabs(q.x * G - P[left[k]].x) + fabs(q.y * G - P[left[k]].y); if (d < bd) bd = d, bi = k; }
             int i = left[bi]; left.erase(left.begin() + bi); auto g = cells(i); for (auto &q : g) goalv[q.l][at(q.x, q.y)] = 1; vector<Item> path; bool ok = search(t, tree, goal, g[0].x, g[0].y, g[0].x, g[0].y, path); for (auto &q : g) goalv[q.l][at(q.x, q.y)] = 0;

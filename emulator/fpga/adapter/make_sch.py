@@ -77,7 +77,7 @@ if __name__ == "__main__":
     text("Level shifters: slot 5 V <-> FPGA 3.3 V", 170, 30)
     for i, r in enumerate(["U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9"]): place(r, 205 + i % 3 * 85, 70 + i // 3 * 60)
     text("Pull-ups and pull-downs", 40, 215); row([r for r in by("pull") if r[1].isdigit()], 50, 235, 17.78, 33, 16)
-    place("RN1", 350, 240); place("RN2", 350, 280); place("JP1", 400, 240)
+    row(by("data"), 345, 235, 11, 33, 8); place("JP1", 440, 285)
     text("33 ohm in series with the fast lines", 40, 310); row(by("series"), 50, 330, 20)
     text("Level shifters stay off until the FPGA runs", 200, 310); row([r for r in by("ctl") if r[0] == "R"], 210, 330, 20); place("Q1", 285, 330); text("Slot clock", 320, 310); place("X1", 345, 330)
     text("FPGA board: Olimex iCE40HX8K-EVB, plugged on face down. J2-J4 pins without a net are driven low.", 440, 30); row(["J2", "J3", "J4"], 470, 70, 80); place("J5", 470, 130)

@@ -58,15 +58,13 @@ res("1k", V5, "SLOT_IOCHRDY"); res("1k", V5, "SLOT_0WS"); res("1k", V5, "SLOT_IO
 res("10k", "SLOT_DRQ6", GND)
 for n in (3, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15): res("10k", "IRQ_PULL", "SLOT_IRQ%d" % n)
 part("JP1", "Jumper:SolderJumper_3_Bridged12", "IRQ pull: up / down", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm", {1: V5, 2: "IRQ_PULL", 3: GND}, "pull")
-part("RN1", "Device:R_Network08", "8x10k SIP-9", "Resistor_THT:R_Array_SIP9", {1: V5, **{2 + i: "SLOT_SD%d" % (7 - i) for i in range(8)}}, "pull")
-part("RN2", "Device:R_Network08", "8x10k SIP-9", "Resistor_THT:R_Array_SIP9", {1: V5, **{2 + i: "SLOT_SD%d" % (8 + i) for i in range(8)}}, "pull")
 
 # ---- level shifters off until the FPGA says so
 part("Q1", "Transistor_BJT:MMBT3904", "MMBT3904", "Package_TO_SOT_SMD:SOT-23", {1: "Q1_B", 2: GND, 3: "OE_N"}, "ctl")
 res("4k7", "buf_on", "Q1_B", "ctl"); res("10k", "Q1_B", GND, "ctl"); res("4k7", V5, "OE_N", "ctl")
 
 # ---- 14.318 MHz for the slot
-part("X1", "Oscillator:CXO_DIP14", "14.31818 MHz 5 V", "Oscillator:Oscillator_DIP-14", {1: None, 7: GND, 8: "OSC_OUT", 14: V5}, "ctl")
+part("X1", "Oscillator:CXO_DIP14", "14.31818 MHz 5 V", "upl:Oscillator_DIP14_DIP8_SMD7050", {1: None, 7: GND, 8: "OSC_OUT", 14: V5}, "ctl")
 
 # ---- FPGA board: plugged on face down, three 2x20 sockets with 1.27 mm pitch; the 10-way programming connector stays on a short cable
 HDR = {"J2": "EXT1", "J3": "EXT2", "J4": "EXT3"}
@@ -102,19 +100,20 @@ part("JP2", "Jumper:SolderJumper_3_Bridged12", "FPGA select: CE1 / CE0", J3P, {1
 part("JP3", "Jumper:SolderJumper_3_Bridged12", "flash select: CE0 / CE1", J3P, {1: "PI_CE0", 2: "flash_cs_n", 3: "PI_CE1"}, "pi")
 
 # ---- power and buzzer
-part("F1", "Device:Fuse", "T4A 5x20 mm", "Fuse:Fuseholder_Clip-5x20mm_Littelfuse_111_Inline_P20.00x5.00mm_D1.05mm_Horizontal", {1: V5, 2: "+5V_PI"}, "power")
+part("F1", "Device:Fuse", "T4A, SMD holder 154", "upl:Fuseholder_154_vias", {1: V5, 2: "+5V_PI"}, "power")
 part("J7", "Connector:Screw_Terminal_01x02", "5 V for the computer board", "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal", {1: "+5V_PI", 2: GND}, "power")
-for i, net in enumerate((V5, "+5V_PI")): part("C%d" % (i + 1), "Device:C_Polarized", "470u 10V", "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm", {1: net, 2: GND}, "power")
+for i, net in enumerate((V5, "+5V_PI")): part("C%d" % (i + 1), "Device:C_Polarized", "470u 10V SMD", "upl:CP_Elec_8x10_vias", {1: net, 2: GND}, "power")
 n = 3
 for u, net in [("U1", V5), ("U1", V33), ("U2", V5), ("U2", V33)] + [("U%d" % i, V5) for i in range(3, 8)] + [("U8", V33), ("U9", V33), ("X1", V5)]:
     part("C%d" % n, "Device:C", "100n", C0805, {1: net, 2: GND}, "power"); C["C%d" % n]["near"] = u; n += 1
 part("C%d" % n, "Device:C", "10u 10V", C0805, {1: V33, 2: GND}, "power")
-part("LS1", "Device:Buzzer", "Buzzer 5 V, passive, 12 mm", "Buzzer_Beeper:Buzzer_12x9.5RM7.6", {1: "+5V_PI", 2: "BUZZ_C"}, "power")
+part("LS1", "Device:Buzzer", "Buzzer 5 V, passive, 12 mm", "upl:Buzzer_12x9.5RM6.5", {1: "+5V_PI", 2: "BUZZ_C"}, "power")
 part("Q2", "Transistor_BJT:MMBT3904", "MMBT3904", "Package_TO_SOT_SMD:SOT-23", {1: "Q2_B", 2: GND, 3: "BUZZ_C"}, "power")
 res("1k", "BUZZ", "Q2_B", "power")
 part("D1", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: "+5V_PI", 2: "BUZZ_C"}, "power")   # 1 = cathode
 part("D2", "Device:LED", "LED green", "LED_SMD:LED_0805_2012Metric_Pad1.15x1.40mm_HandSolder", {1: GND, 2: "LED_A"}, "power")
 res("1k", V33, "LED_A", "power")
+for i in list(range(7, -1, -1)) + list(range(8, 16)): res("10k", V5, "SLOT_SD%d" % i, "data")      # one each: SMD networks come with too many different pinouts
 for i in range(4): part("H%d" % (i + 1), "Mechanical:MountingHole", "M3, chassis", "upl:Hole_4mm_isolated", {}, "holes")
 for i in range(4): part("H%d" % (i + 5), "Mechanical:MountingHole", "M2.5, computer board", "MountingHole:MountingHole_2.7mm_M2.5", {}, "holes")
 for i in range(4): part("H%d" % (i + 9), "Mechanical:MountingHole", "M3, FPGA board", "MountingHole:MountingHole_3.2mm_M3", {}, "holes")

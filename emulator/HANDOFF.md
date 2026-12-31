@@ -16,6 +16,8 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
    **The six-layer riser turned out expensive (2026-12-23): `analyzer/riser_a` has header A only and 4 layers; that is the one to order, after the measuring.** Not ordered yet.
    Tools: Yosys and nextpnr are pip packages (`yowasp-yosys`, `yowasp-nextpnr-ice40`), compiler `CXX="zig c++"` (fails now and then: run it again),
    KiCad 10, `PYTHON=py`. The user's service manuals are a zip in `external/manuals`; slot and display are on PDF pages 15, 25, 26 and 39 of Service Manual Vol. 2.
+   **What to buy, with links: `fpga/SHOPPING.md`** (2026-12-31). The same day the adapter got an SMD fuse, SMD electrolytics, 16 single resistors instead of the two networks, a place for the oscillator in three sizes
+   and 6.5 mm for the buzzer's pins (`make_fp.py`); all checks passed again.
    **Adapter rev B, waiting for parts.** Pi and Olimex board plug on face down; the user wants the Pi's USB and LAN sockets reachable (right edge, plenty of room there and
    behind the adapter). Details, chosen parts and what to measure: `fpga/adapter/README.md`. **Don't order the adapter before:**
    a) the paper template fits the original board and the ISA socket (a Pi and the Olimex board, face down: **look right, 2026-12-31**);
