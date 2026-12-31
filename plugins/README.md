@@ -40,7 +40,7 @@ plugins/mytest/
   "title": "My test",
   "about": "One line on what it measures.",
   "version": "1.0",
-  "api": 1,
+  "api": 2,
   "order": 70,
   "tests": [{"script": "mytest_test.py", "title": "My test"}]
 }
@@ -48,7 +48,8 @@ plugins/mytest/
 
 - `key`: the same as the folder. Lower-case letters, digits and `_`.
 - `version`: raise it with every change you publish. That's what offers people the update.
-- `api`: the plugin API it was written for, now 1 (`API` in `plugin_host.py`). A different number is refused.
+- `api`: the plugin API it was written for, now 2 (`API` in `plugin_host.py`). A higher number is refused, 1 still works.
+  2 has `reset_upl()`: use it instead of a bare `*RST`, which puts 0.5 V on the generator outputs. It leaves the generator silent.
 - `order`: where it is shown; the project's own use 10 to 60.
 - `tests`: one or more scripts, each with a title and, if you like, a `group`.
 
@@ -57,7 +58,7 @@ that it finds the shared code from its own folder:
 
 ```python
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from upl_capture import connect, DryRunUPL     # the link to the UPL
+from upl_capture import connect, DryRunUPL, reset_upl     # the link to the UPL
 from report import Run, add_output_args        # the results folder and report
 from rig import Rig, fmt, db                   # optional: the checked set-up, sweeps and spectrum analysis
 ```

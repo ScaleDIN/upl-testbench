@@ -571,6 +571,26 @@ def go_local(upl):
         print(f"note: go-to-local failed ({e})", file=sys.stderr)
 
 
+@guarded          # a stop request waits until the outputs are on again and muted
+def reset_upl(upl):
+    """*RST without the 0.5 V that it puts on the generator outputs. OUTP OFF is the front panel's
+    OUTPUT OFF key (outputs at 0 V, Vol.1 2.13) and stays off through *RST (seen in the firmware
+    emulator, 2026-12-29; not measured on a real UPL yet). The generator is muted before the outputs
+    come on again, so a script has to set the level it wants. If this breaks off, the outputs stay off.
+    Returns the rejected commands as [(command, error)]."""
+    rejected = []
+    upl.write("*CLS")                 # stale errors (e.g. -420 from a VISA open) aren't ours
+    for c in ("OUTP OFF", "*RST", "SOUR:VOLT 1e-20 V", "OUTP ON"):
+        upl.write(c)
+        upl.query("*OPC?")            # one at a time: slow commands back to back garble the PL2303
+        err = upl.query("SYST:ERR?")
+        if not err.startswith("0"):
+            rejected.append((c, err))
+            print(f"WARNING: the UPL rejected {c} during the reset: {err}", file=sys.stderr)
+    upl.write("*CLS")
+    return rejected
+
+
 class preserve_state:
     """Snapshot the UPL's complete setup, restore it afterwards, delete the scratch file.
 
@@ -709,8 +729,11 @@ def cmd_nsweep(upl, args):
 def _nsweep(upl, args):
     feed = FEED_CHOICES[args.feed]
 
+    volt = args.volt
     if args.reset:
-        upl.write("*RST;*WAI")
+        reset_upl(upl)
+        if volt is None and not args.setup:
+            volt = 0.5                # the UPL's own level after a reset; reset_upl mutes it
     if args.setup:
         # R&S's own FLAT_GEN.BAS configures a measurement this way rather than by
         # sending every panel setting: MMEM:LOAD:STAT 0,'<name>.SAC'.
@@ -720,8 +743,8 @@ def _nsweep(upl, args):
     # 488.2 binary block with no delimiter, which has no EOI to end it on RS232.
     upl.write("FORM ASC")
     upl.write(f"SENS1:FUNC '{args.func}'")
-    if args.volt is not None:
-        upl.write(f"SOUR:VOLT {args.volt} V")
+    if volt is not None:
+        upl.write(f"SOUR:VOLT {volt} V")
 
     upl.write("DISP:TRAC:OPER CURV")
     upl.write(f"DISP:TRAC:FEED '{feed}'")
@@ -825,7 +848,9 @@ def cmd_fft(upl, args):
 
 def _fft(upl, args):
     if args.reset:
-        upl.write("*RST;*WAI")
+        reset_upl(upl)
+    if args.volt is not None:
+        upl.write(f"SOUR:VOLT {args.volt} V")
     upl.write("FORM ASC")
     upl.write("SENS1:FUNCtion 'FFT'")
     upl.write(f"CALC:TRAN:FREQ:FFT {FFT_SIZES[args.size]}")
@@ -1176,7 +1201,7 @@ def cmd_seqcheck(upl, args):
     stub3 = DryRunUPL(echo=False, fft_lines=fft_line_count(8192))
     ff = _ap.Namespace(
         size="8192", zoom=1, center=None, window="BLACkman_harris", digital=False,
-        max_blocks=FFT_MAX_BLOCKS, reset=True, output=None,
+        max_blocks=FFT_MAX_BLOCKS, reset=True, output=None, volt=None,
         timeout=10.0, fft_timeout=120.0, preserve=False, state_file=STATE_TMP,
     )
     buf = io.StringIO()
@@ -1224,7 +1249,7 @@ def cmd_seqcheck(upl, args):
             failures.append("preserve: the snapshot must be the first command (after *CLS)")
         if stub4.sent.index(rest) < stub4.sent.index("INIT:CONT OFF;*WAI"):
             failures.append("preserve: restore must come after the measurement")
-        if "*RST;*WAI" in stub4.sent and stub4.sent.index("*RST;*WAI") < stub4.sent.index(snap):
+        if "*RST" not in stub4.sent or stub4.sent.index("*RST") < stub4.sent.index(snap):
             failures.append("preserve: *RST must not precede the snapshot")
     # and stays out of the way when not asked for
     if any(c.startswith("MMEM:STOR:STAT") for c in stub.sent):
@@ -1365,7 +1390,7 @@ def main():
     n.add_argument("--func", default="RMS", help="SENS1:FUNC measurement function, e.g. RMS, THD, THDN (default RMS)")
     n.add_argument("--feed", choices=sorted(FEED_CHOICES), default="func1",
                    help="what feeds trace A (default func1 = SENSe1:DATA1, the measured function on ch1)")
-    n.add_argument("--volt", type=float, help="generator level in V, if it should be set")
+    n.add_argument("--volt", type=float, help="generator level in V (default: 0.5 after the reset, else unchanged)")
     n.add_argument("--both", action="store_true", help="also feed and capture trace B (channel 2)")
     n.add_argument("--setup", help="UPL setup file to MMEM:LOAD:STAT 0 first, e.g. C:\\UPL\\MYSETUP.SAC")
     n.add_argument("--no-reset", dest="reset", action="store_false", help="skip the leading *RST")
@@ -1382,6 +1407,7 @@ def main():
     ff.add_argument("--window", default="BLACkman_harris", help="CALC:TRAN:FREQ:WINDow (default BLACkman_harris)")
     ff.add_argument("--digital", action="store_true", help="digital analyzer: line count is size*127/256, not 117/256")
     ff.add_argument("--max-blocks", type=int, default=FFT_MAX_BLOCKS, help="block-index ceiling (default 8)")
+    ff.add_argument("--volt", type=float, help="generator level in V; without it the generator is silent after the reset")
     ff.add_argument("--no-reset", dest="reset", action="store_false", help="skip the leading *RST")
     ff.add_argument("--fft-timeout", type=float, default=120.0, help="reply timeout while the FFT runs (default 120)")
     ff.add_argument("-o", "--output", help="write only the CSV to this file (- = print it) instead of a results folder")

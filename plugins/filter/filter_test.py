@@ -23,7 +23,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from upl_capture import connect, read_fft  # noqa: E402
+from upl_capture import connect, read_fft, reset_upl  # noqa: E402
 from report import Run, add_output_args, is_na  # noqa: E402
 import math  # noqa: E402
 
@@ -66,12 +66,12 @@ def main():
 
 
 def _measure(u, args, rows, spectra):
-    u.write("*CLS")
 
     # ---------------- Part A: THD+N with and without a routed user filter
     print("Part A: THD+N, B1 low-distortion sine, 1 kHz, 1 V, internal loopback")
     u.set_timeout(60.0)
-    for c in ("*RST;*WAI", "INP:TYPE GEN2", "SOUR:LOWD ON", "SOUR:FREQ 1000 HZ",
+    reset_upl(u)
+    for c in ("INP:TYPE GEN2", "SOUR:LOWD ON", "SOUR:FREQ 1000 HZ",
               "SOUR:VOLT 1 V", "SENS1:FUNC 'THDN'", "SENS:UNIT DB", "SENS:FILT OFF"):
         cmd(u, c)
 

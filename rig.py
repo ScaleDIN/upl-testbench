@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 from report import SERIES, is_na
-from upl_capture import parse_values, read_fft
+from upl_capture import parse_values, read_fft, reset_upl
 
 SENTINEL = 9e36
 
@@ -182,6 +182,10 @@ class Rig:
 
     def w(self, cmd):
         self.u.write(cmd)
+
+    def reset(self):
+        """*RST with the outputs off; the generator is muted afterwards."""
+        self.rejected += reset_upl(self.u)
 
     def trig(self):
         self.u.write("INIT:CONT OFF;*WAI")

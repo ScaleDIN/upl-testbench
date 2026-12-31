@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-29 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
+**Updated:** 2026-12-31 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
 Quick start page: https://scaledin.github.io/upl-testbench/
 
 ## Next: try it on the real UPL
@@ -26,6 +26,7 @@ Still to try:
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
 
 ## Done
+- **Every script resets with the outputs off** (2026-12-31, `upl_capture.reset_upl()`), not only Live control and the analog test. Not measured on the real UPL.
 - **Live control** (2026-12-29): meters, spectrum, waveform, response, level sweep, console, stored curves, simulator. See `README.md`.
 Up to the automatic checks: pull request 1, merged 2026-12-22. The rest: committed to `master` after it.
 - Safe Stop, live output, answer box, AI prompts, form and save fixes.

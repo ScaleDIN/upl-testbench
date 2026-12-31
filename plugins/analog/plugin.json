@@ -2,8 +2,8 @@
   "key": "analog",
   "title": "Analog and DCX2496 tests",
   "about": "Preamps, line and phono stages, and the Behringer DCX2496.",
-  "version": "1.2",
-  "api": 1,
+  "version": "1.3",
+  "api": 2,
   "order": 20,
   "tests": [
     {

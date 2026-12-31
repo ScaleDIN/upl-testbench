@@ -80,7 +80,7 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-from upl_capture import connect, DryRunUPL  # noqa: E402
+from upl_capture import connect, DryRunUPL, reset_upl  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
 
 
@@ -470,7 +470,7 @@ def configure_analyzer(upl, args, selective_hz=None):
     """Analog balanced input, RMS + frequency, free-running. With selective_hz,
     the level is RMS selective: a 1 % bandpass fixed at that frequency (the tone
     comes from outside the UPL, so it can't GENTrack), so noise doesn't lift it."""
-    upl.write("*RST;*WAI")
+    reset_upl(upl)
     upl.write("INP:TYPE BAL")
     if selective_hz:
         upl.write("SENS1:FUNC 'RMSS'")

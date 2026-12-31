@@ -13,7 +13,7 @@ import traceback
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(ROOT, "plugins")
-API = 1                     # raise it when a change here or in rig.py breaks existing plugins
+API = 2                     # raise it when plugins need something new from the shared code (2: reset_upl, Rig.reset); older ones stay accepted
 KEY = re.compile(r"[a-z][a-z0-9_]{0,39}")
 SCRIPT = re.compile(r"[A-Za-z_]\w*\.py")
 _modules = {}               # plugin.py path -> (mtime, module, error)
@@ -40,7 +40,7 @@ def problem(key, d):
         return "its key must be the same as its folder, %s" % key
     if version(d.get("version")) is None:
         return "it has no usable version number"
-    if d.get("api") != API:
+    if d.get("api") not in range(1, API + 1):
         return "it was written for plugin API %s, this is %d" % (d.get("api"), API)
     tests = d.get("tests")
     if not isinstance(tests, list) or not tests or not all(

@@ -131,7 +131,7 @@ COM2 baud to match, or override with `--baud` if you're running it at something 
 
 ## What happens when you run it
 
-1. Sends `*RST` (then `*CLS`) — **this clears whatever setup is currently on the UPL's screen**,
+1. Resets the UPL (`*RST`, with the generator outputs switched off meanwhile) — **this clears whatever setup is currently on the UPL's screen**,
    exactly like the front-panel self-test does. With `--preserve` the script first saves the
    complete setup to a scratch file on the UPL (`MMEM:STOR:STAT 2`, the way R&S's own
    `FLAT_GEN.BAS` macro does it) and loads it back at the end, so nothing is lost.

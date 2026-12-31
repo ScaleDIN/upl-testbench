@@ -71,7 +71,7 @@ import sys
 import time
 
 try:
-    from upl_capture import connect, DryRunUPL, preserve_state, STATE_TMP
+    from upl_capture import connect, DryRunUPL, preserve_state, STATE_TMP, reset_upl
     from report import Run, add_output_args
 except ImportError:
     sys.exit("upl_capture.py and report.py must be in the same folder.")
@@ -194,9 +194,7 @@ class Selftest:
             self.log("  (attempt %d over %g uV: CH1 %.2f CH2 %.2f -- measuring again)" % (rep + 1, limit, w1, w2))
 
     def reset(self):
-        self.u.write("*RST")
-        self.u.query("*OPC?")
-        self.u.write("*CLS")               # *RST leaves the error queue as it was
+        reset_upl(self.u)                  # outputs off meanwhile; leaves the error queue empty
 
     def finish_state(self, preserved):
         """End of run, success or not: mute the generator; without --preserve, *RST back to the

@@ -1,4 +1,4 @@
-"""analog_test.py must never put more than --vin on the outputs:  python tools/test_outputs.py
+"""No script may reset with the outputs on, and analog_test.py must never put more than --vin on them:  python tools/test_outputs.py
 
 Follows the commands of a dry run the way the firmware does: each kind of signal starts at a level of its own (seen in the
 firmware emulator, 2026-12-29), so the outputs have to be off until the wanted level is set.
@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = {"SIN": 0.5, "POL": 0.5, "MDIS": 1.0, "DFD": 1.0, "RAND": 1.0, "MULT": 1.0}
@@ -60,8 +61,66 @@ def run(code, test):
     return r.returncode, re.findall(r"^\s*->\s+(\S.*?)\s*$", r.stdout, re.M), r.stderr
 
 
+RESETS = {          # everything that resets the UPL: arguments of a dry run, or code for what has none
+    "dac": ["plugins/dac/dac_test.py", "--dry-run", "check"],
+    "dac pc": ["plugins/dac/dac_test.py", "--dry-run", "--source", "pc", "check"],
+    "analog": ["plugins/analog/analog_test.py", "--dry-run", "check"],
+    "adc": ["plugins/adc/adc_test.py", "--dry-run", "check"],
+    "selftest": ["upl_selftest.py", "--dry-run"],
+    "thd_warmup": ["tools/thd_warmup.py", "--dry-run", "--minutes", "2"],
+    "filter": "import argparse, sys; sys.path[:0] = ['plugins/filter']; import filter_test as f; f._measure(U(fft_lines=3744), argparse.Namespace(averages=1), [], {})",
+    "upacd": "import argparse, sys; sys.path[:0] = ['plugins/upacd']; import upacd_test as t; t.configure_analyzer(U(), argparse.Namespace())",
+    "nsweep": "import sys; sys.argv = ['x', '--dry-run', 'nsweep', '-o', '-']; u.main()",
+    "nsweep 10 mV": "import sys; sys.argv = ['x', '--dry-run', 'nsweep', '--volt', '0.01', '-o', '-']; u.main()",
+    "fft": "import sys; sys.argv = ['x', '--dry-run', 'fft', '-o', '-']; u.main()",
+    "new test": "import sys; from webui import wizard as w; s = w.generate('x', 'x', '', [{'type': 'reset'}, {'type': 'sweep_freq'}])['source']; "
+                "sys.argv = ['x', '--dry-run', '--outdir', sys.argv[1]]; exec(s, {'__name__': '__main__', '__file__': 'measurements/x.py'})",
+}
+
+
+def reset_faults(sent):
+    """What is wrong with the resets in a list of commands. The first level after one must be the mute."""
+    key, muted, resets, bad = True, True, 0, []
+    for c in sent:
+        if c in ("OUTP ON", "OUTP OFF"):
+            key = c == "OUTP ON"
+            if key and not muted:
+                bad.append("outputs on before the mute")
+        elif c.startswith("*RST"):
+            resets, muted = resets + 1, False
+            if key:
+                bad.append("reset with the outputs on")
+        elif c.startswith("SOUR:VOLT ") and not key:
+            muted = float(c.split()[1]) < 1e-9
+    return bad + ["no reset seen"] * (not resets) + ["outputs left off"] * (not key)
+
+
+def resets():
+    """[(name, faults)] of every script in RESETS, and of a bare *RST anywhere in the source."""
+    def one(item):
+        name, how = item
+        with tempfile.TemporaryDirectory() as tmp:
+            if isinstance(how, list):
+                at = how.index("--dry-run") + 1
+                args = [NOWAIT] + how[:at] + ["--outdir", tmp] + how[at:]
+            else:
+                args = [NOWAIT.split("runpy.run_path(")[0].replace("sys.argv = sys.argv[1:]; ", "") + "U = u.DryRunUPL; " + how, tmp]
+            r = subprocess.run([sys.executable, "-X", "utf8", "-c"] + args, cwd=ROOT, capture_output=True, encoding="utf-8",
+                               env=dict(os.environ, PYTHONPATH=ROOT))
+        sent = re.findall(r"^\s*->\s+(\S.*?)\s*$", r.stdout + r.stderr, re.M)
+        return name, reset_faults(sent) + (["error: " + r.stderr[-300:]] if "Traceback" in r.stderr else [])
+    with ThreadPoolExecutor(4) as pool:
+        out = list(pool.map(one, RESETS.items()))
+    files = subprocess.run(["git", "grep", "-lE", r"(write|send|setc|w|_w|cmd)\(.*[\"']\*RST", "--", "*.py", ":!emulator"], cwd=ROOT,
+                           capture_output=True, encoding="utf-8").stdout.split()
+    return out + [("no bare *RST", [f for f in files if f != "webui/live.py"])]        # live.py does the same by its own means
+
+
 def main():
     bad = 0
+    for name, faults in resets():
+        bad += bool(faults)
+        print("%-4s reset, %-13s %s" % ("FAIL" if faults else "ok", name, faults or ""))
     for test in ("check", "imd", "multitone"):
         code, sent, err = run(NOWAIT, test)
         # the multitone is raised to the total the UPL reports, which a dry run makes up

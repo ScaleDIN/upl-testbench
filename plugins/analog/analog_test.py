@@ -1577,15 +1577,8 @@ def _main(u, a, rep):
     try:
         with preserve_state(u, a.state_file, enabled=a.preserve), mute_on_error(u):
             if not a.no_reset:
-                rig.w("*CLS")      # stale errors (e.g. -420 from a VISA open) aren't *RST's
-                # *RST puts 0.5 V on the outputs. OUTP OFF is the front panel's OUTPUT OFF key (outputs at
-                # 0 V, Vol.1 2.13), and it stays off through *RST (firmware emulator, 2026-12-29)
-                rig.setc("OUTP OFF", slow=True)
-                rig.setc("*RST", slow=True)
-                rig.w("*CLS")
+                rig.reset()
             rig.setc(f"SOUR:VOLT {MUTE_V:g} V", quiet=True)     # nothing on the outputs yet
-            if not a.no_reset:
-                rig.setc("OUTP ON", slow=True)
             if a.set_level and a.test != "setlevel":
                 run_one(rig, a, rep, "setlevel", ctx)
             plan = [a.test]

@@ -32,7 +32,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from report import Run, add_output_args                                    # noqa: E402
-from upl_capture import DryRunUPL, connect, go_local, preserve_state       # noqa: E402
+from upl_capture import DryRunUPL, connect, go_local, preserve_state, reset_upl       # noqa: E402
 
 POINTS = (("bal5", "BAL", 5.0), ("unb2.5", "UNB", 2.5), ("bal2", "BAL", 2.0))
 LABEL = {"bal5": "5 V balanced", "unb2.5": "2.5 V unbalanced", "bal2": "2 V balanced"}
@@ -206,7 +206,8 @@ def main():
             log.writerow(HEADER)
             rep.add_file("readings.csv", "every point, with its time since minute 0")
             with preserve_state(upl):
-                send(upl, "*RST", "SOUR:VOLT 1e-20 V", "INST2 A22", "INP:SEL CH2I", "INP:TYPE GEN2", "SOUR:FUNC SIN", "SOUR:FREQ 1000 HZ",
+                reset_upl(upl)
+                send(upl, "INST2 A22", "INP:SEL CH2I", "INP:TYPE GEN2", "SOUR:FUNC SIN", "SOUR:FREQ 1000 HZ",
                      "SENS1:FUNC 'THD'", "SENS:FUNC:MMOD DALL", "SENS:FUNC:DMOD PREC", "SENS:UNIT DB",
                      "SENS2:FUNC 'RMS'")                     # after *RST it is the peak value
                 b1 = "B1" in upl.query("*OPT?").split("(")[0]

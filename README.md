@@ -247,6 +247,12 @@ commands on one line over a Prolific adapter: it duplicates bytes when the UPL p
 transfer (drops CTS). If a trace does come back empty, the tool says so and names the likely
 cause.
 
+### The reset and the generator
+
+A plain `*RST` puts 0.5 V on the generator outputs. Every script here resets with `reset_upl()` instead: outputs off (`OUTP OFF`),
+`*RST`, generator muted, outputs on. **Checked in the firmware emulator only, not measured on a real UPL.** Afterwards the generator is
+silent until a level is set. So `fft` needs `--volt` if you want the UPL's own tone; `nsweep` without `--volt` still uses 0.5 V.
+
 ### FFT readout: always page the blocks
 
 `TRAC?` returns **at most 1024 values**, but an 8k FFT has 3744 lines (analog, unzoomed) or 7488
@@ -258,6 +264,7 @@ sampling — silently, with no error. `DISP:TRAC:IND <0..7>` selects the block; 
 python upl_capture.py --dry-run fft --size 8192        # see the paging, offline
 python upl_capture.py --port COM7 fft --size 8192
 python upl_capture.py --port COM7 --label zoom10k fft --zoom 8 --center 10000
+python upl_capture.py --port COM7 fft --volt 1               # with the generator on, 1 kHz
 python upl_capture.py --port COM7 fft --size 8192 -o -      # just the CSV, on screen
 ```
 
@@ -268,7 +275,7 @@ has the full arithmetic. Note that over the bus you set the zoom **factor**, nev
 
 ### Not clobbering the instrument's setup (`--preserve`)
 
-`nsweep` and `fft` start with `*RST`, which throws away whatever you had configured on the front
+`nsweep` and `fft` start with a reset, which throws away whatever you had configured on the front
 panel. `--preserve` brackets the whole measurement with a snapshot/restore instead — the idiom R&S
 uses in its own shipped `FLAT_GEN.BAS` macro:
 

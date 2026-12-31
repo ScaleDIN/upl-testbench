@@ -29,7 +29,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from upl_capture import connect, DryRunUPL, go_local  # noqa: E402
+from upl_capture import connect, DryRunUPL, go_local, reset_upl  # noqa: E402
 from report import Run, add_output_args  # noqa: E402
 import preflight  # noqa: E402
 from audio_tests import analyze_tone  # noqa: E402  (pure-numpy single-tone analysis)
@@ -58,8 +58,7 @@ class Gen:
             print("  REJECTED by the UPL: %s  [%s]" % (cmd, err))
 
     def reset(self):
-        self._w("*CLS")
-        self._w("*RST")
+        self.rejected += reset_upl(self.u)
         time.sleep(0.5)
         self._w("OUTP:TYPE BAL" if self.bal else "OUTP:TYPE UNB")
         self._w("SOUR:FUNC SIN")

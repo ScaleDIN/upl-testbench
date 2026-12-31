@@ -40,7 +40,7 @@ def _p(name, label, type="str", default="", choices=None, help=""):
 
 BLOCKS = [
     {"type": "reset", "label": "Reset (*RST)", "params": [],
-     "help": "Known analog start state. *CLS clears the error queue first."},
+     "help": "Known analog start state. The generator is silent afterwards: add 'Set generator tone' if you need it."},
     {"type": "loopback", "label": "Internal loopback", "params": [],
      "help": "INP:TYPE GEN2 -- the UPL generator feeds its own analyzer (no DUT); a known-flat check."},
     {"type": "input", "label": "Analyzer input", "params": [
@@ -91,7 +91,7 @@ def _body_for(block, params):
     t = block["type"]
     L = []
     if t == "reset":
-        L += ['upl.write("*CLS")', 'upl.write("*RST")', "time.sleep(0.5)"]
+        L += ["reset_upl(upl)", "time.sleep(0.5)"]
     elif t == "loopback":
         L += ['upl.write("INP:TYPE GEN2")']
     elif t == "input":
@@ -159,7 +159,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from upl_capture import connect, DryRunUPL  # noqa: E402
+from upl_capture import connect, DryRunUPL, reset_upl  # noqa: E402
 from report import Run, add_output_args, is_na  # noqa: E402
 
 SETTLE = 0.3  # seconds after each generator change
@@ -194,11 +194,18 @@ if __name__ == "__main__":
 
 def generate(name, title, desc, blocks):
     name = _slug(name)
-    body_lines = []
+    body_lines, silent = [], False        # silent: reset, and no level set since
     for b in blocks:
         bl = BLOCK_BY_TYPE.get(b.get("type"))
         if not bl:
             continue
+        kind = bl["type"]
+        if kind == "sweep_freq" and silent:
+            body_lines.append('        upl.write("SOUR:VOLT 0.5 V")      # no level chosen: the UPL\'s own after a reset')
+        if kind in ("source", "sweep_freq") or "SOUR:VOLT" in str(b.get("params", {}).get("cmd", "")).upper():
+            silent = False
+        elif kind == "reset":
+            silent = True
         for ln in _body_for(bl, b.get("params", {})):
             body_lines.append("        " + ln)
     if not body_lines:
@@ -218,7 +225,7 @@ exact shape (do not invent other imports or frameworks):
   - argparse with:  --port (default "GPIB0::20::INSTR"), --dry-run (store_true),
     and add_output_args(p, default_label="<name>") from report.py (adds --label/--outdir).
   - Connect:  upl = DryRunUPL() if a.dry_run else connect(a.port)
-      from upl_capture import connect, DryRunUPL
+      from upl_capture import connect, DryRunUPL, reset_upl
     The UPL object has: upl.write(scpi)  and  upl.query(scpi) -> str reply (value + unit, e.g.
     "-106.44 DB").  Strip the unit: float(reply.split()[0]).
   - Results:  with Run("<name>", label=a.label, outdir=a.outdir, title="<title>") as rep:
@@ -226,6 +233,8 @@ exact shape (do not invent other imports or frameworks):
     rep.info(key, value) records a single reading; rep.csv(name, header, rows);
     rep.table(header, rows, title=...); rep.plot(id, [(series, xs, ys), ...], xlabel=, ylabel=, logx=).
     Guard every numeric read with is_na(v) (UPL "no value" sentinels: 9.93e37 and -240 dB).
+  - Reset with  reset_upl(upl)  (from upl_capture), never with a bare *RST: that puts 0.5 V on the
+    generator outputs. The generator is silent afterwards, so set the level you need.
   - Trigger a measurement with  upl.write("INIT:CONT OFF;*WAI")  before reading SENS:DATA?.
     SENS:DATA? = CH1, SENS:DATA2? = CH2.  Select the analyzer function with SENS1:FUNC '<RMS|THD|THDN|DFD>'.
     Set the generator with SOUR:FUNC SIN; SOUR:FREQ <Hz> HZ; SOUR:VOLT <V> V.
