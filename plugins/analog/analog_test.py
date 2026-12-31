@@ -45,7 +45,7 @@ Tests (subcommands), in the order worth running them:
   xtalk      crosstalk L->R and R->L, selective, 100 Hz-20 kHz
   zout       output impedance (200 kOhm vs 600 Ohm analyzer load)
   zin        input impedance, 1 kHz and 20 kHz (generator source 10 vs 600 Ohm; BAL only)
-  multitone  17-tone multisine, products between the tones
+  multitone  17-tone multisine, --vin rms in all, products between the tones
   all        everything above except setlevel
  DUT control (--dut; in `all` when a DUT is given, unless --dut-asis):
   gainlaw    the DUT's own gain setting stepped (default -15..+15 dB): measured vs set
@@ -238,22 +238,28 @@ class AnalogSource:
         r.setc(f"SOUR:VOLT:TOT {self.clamp(v):.6g} V", quiet=True)
 
     def multitone(self, tones, v):
+        """All tones together at v volts rms. Their peak is about 3 times that (a sine's is 1.4 times), and
+        it stays below the peak of a sine at --vmax. mt_level = (rms, peak) as played."""
         r = self.rig
         self.set_lowd(False)
-        target = self.clamp(v)
-        amp = target / len(tones)              # together never above the target; raised below
+        n, vmax = len(tones), r.args.vmax
+        target = self.clamp(v) / math.sqrt(n)
+        amp = min(target, vmax / n)            # safe even if all the tones peak together
         self.change("SOUR:FUNC MULT", "SOUR:MULT:MODE EQU", f"SOUR:MULT:COUN {len(tones)}",
                     "SOUR:RAND:SPAC:MODE ATR",             # tones snapped to FFT bins
                     "SOUR:VOLT:CRES:MODE MIN",
                     *(f"SOUR:FREQ{i} {f:.2f} HZ" for i, f in enumerate(tones, 1)),
                     f"SOUR:VOLT1 {amp:.6g} V")
-        # with the outputs on: SOUR:VOLT:TOT? answers 0 while they are off
-        for _ in range(3):                     # scale the per-tone level to the total
-            r.setc(f"SOUR:VOLT1 {amp:.6g} V", quiet=True)
-            tot = parse(r.q("SOUR:VOLT:TOT?"))[0]
-            if not tot or tot <= 0:
-                break
-            amp = amp * target / tot
+        # with the outputs on: SOUR:VOLT:TOT? answers 0 while they are off. For a multitone it is the peak
+        # voltage, for two tones the rms (both measured 2026-12-31)
+        peak = parse(r.q("SOUR:VOLT:TOT?"))[0]
+        if amp < target and peak and peak > 0:
+            new = min(target, amp * math.sqrt(2) * vmax / peak)
+            if new < target:
+                r.log(f"   ! {v:.4g} V rms would peak above a {vmax:g} V sine (--vmax): limited to {new * math.sqrt(n):.4g} V rms")
+            if r.setc(f"SOUR:VOLT1 {new:.6g} V", quiet=True):
+                amp, peak = new, peak * new / amp
+        self.mt_level = (amp * math.sqrt(n), peak)
         self.twin_cur = None
         return tones
 
@@ -977,7 +983,8 @@ def t_multitone(rig, a, ctx):
         if ref and between:
             wv, wf = max(between)
             med = sorted(v for v, _ in between)[len(between) // 2]
-            log(f"   multitone ({a.vin:g} V total): worst product between tones "
+            rms, peak = rig.src.mt_level
+            log(f"   multitone ({rms:.3g} V rms, peak {fmt(peak, '%.3g')} V): worst product between tones "
                 f"{fmt(db(wv, ref), '%.1f')} dBc at {wf:.0f} Hz; median floor {fmt(db(med, ref), '%.1f')} dBc")
     rig.src.sine()
     return rows

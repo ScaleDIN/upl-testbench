@@ -784,7 +784,7 @@ python plugins/analog/analog_test.py --port COM7 --vin 0.5 --set-level --target 
 | `xtalk` | crosstalk both ways, selective, 100 Hz–20 kHz |
 | `zout` | output impedance (analyzer 200 kΩ vs 600 Ω load) |
 | `zin` | input impedance at 1 and 20 kHz (generator source 10 vs 600 Ω; XLR output only) |
-| `multitone` | 17-tone multisine, products between the tones |
+| `multitone` | 17-tone multisine, `--vin` rms in all (peak about 3x that, at most the peak of a `--vmax` sine), products between the tones |
 | `all` | all of the above except `setlevel` |
 | `tracking` | guided, not in `all`: volume-control L/R tracking, one reading per knob position |
 | `cmrr` | guided, not in `all`: balanced-input common-mode rejection (asks you to feed the BNC output into XLR pins 2+3 joined) |

@@ -47,7 +47,7 @@ def too_loud(commands, limit):
         elif m := re.match(r"SOUR:MULT:COUN (\d+)", c):
             tones = int(m[1])
         elif m := re.match(r"SOUR:VOLT(1|:TOT)? ([-\d.e+]+) V", c):
-            level[kind] = float(m[2]) * (tones if m[1] == "1" else 1)
+            level[kind] = float(m[2]) * (tones ** 0.5 if m[1] == "1" else 1)      # rms
         if level and on and key and level[kind] > limit * 1.001:
             out.append((c, level[kind]))
     return out
@@ -116,16 +116,44 @@ def resets():
     return out + [("no bare *RST", [f for f in files if f != "webui/live.py"])]        # live.py does the same by its own means
 
 
+def multitone_level(vin, vmax):
+    """(rms, highest peak on the way) of analog_test's 17 tones, on a stand-in that peaks at 3.1 x rms like the real one."""
+    sys.path[:0] = [ROOT, os.path.join(ROOT, "plugins", "analog")]
+    import types
+    import analog_test
+    v1, on, peaks = [0.0], [True], []
+
+    class Rig:
+        args = types.SimpleNamespace(vmax=vmax, lowd=False)
+        log = staticmethod(lambda *a: None)
+
+        def setc(self, c, **k):
+            if c.startswith("OUTP:SEL"):
+                on[0] = "OFF" not in c
+            if c.startswith("SOUR:VOLT1 "):
+                v1[0] = float(c.split()[1])
+            if on[0]:
+                peaks.append(v1[0] * 17 ** 0.5 * 3.1)
+            return True
+
+        def q(self, c):
+            return "%.6g V" % (v1[0] * 17 ** 0.5 * 3.1 if on[0] else 0)
+    analog_test.AnalogSource(Rig()).multitone([100.0 * k for k in range(1, 18)], vin)
+    return v1[0] * 17 ** 0.5, max(peaks)
+
+
 def main():
     bad = 0
+    for vin, vmax, want in ((0.5, 8, 0.5), (0.005, 8, 0.005), (5, 8, 8 * 2 ** 0.5 / 3.1), (2, 2, 2 * 2 ** 0.5 / 3.1)):
+        rms, peak = multitone_level(vin, vmax)
+        ok = abs(rms / want - 1) < 1e-3 and peak <= vmax * 2 ** 0.5 * 1.001
+        bad += not ok
+        print("%-4s multitone  --vin %g --vmax %g: %.4g V rms, peak %.4g V" % ("ok" if ok else "FAIL", vin, vmax, rms, peak))
     for name, faults in resets():
         bad += bool(faults)
         print("%-4s reset, %-13s %s" % ("FAIL" if faults else "ok", name, faults or ""))
     for test in ("check", "imd", "multitone"):
         code, sent, err = run(NOWAIT, test)
-        # the multitone is raised to the total the UPL reports, which a dry run makes up
-        if test == "multitone":
-            sent = sent[:next((i for i, c in enumerate(sent) if c == "SOUR:VOLT:TOT?"), len(sent))]
         kinds = {c for c in sent if c.startswith("SOUR:FUNC") and "SIN" not in c}
         loud = too_loud(sent, VIN)
         ok = code == 0 and kinds and not loud
