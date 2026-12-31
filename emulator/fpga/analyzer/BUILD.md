@@ -6,8 +6,9 @@ with the emulator. `riser/` has headers A and B and 6 layers: also bus timing an
 **Neither board has been made yet.** This guide comes from the board files. Connecting everything afterwards: `WIRING.md`.
 
 ## Before ordering
-1. The 40-way ribbon's plug fits: 3.09 mm wide (user, 2026-12-31), 8.4 mm free between the slots. **Still to measure:** how far the ribbon is above the plug's face with the holes.
-2. **Lay a real 2x20, 1.27 mm SMD header on a 1:1 print of the riser.** The pads are 0.35 mm shorter on the inside than KiCad's standard ones.
+1. The 40-way ribbon's plug fits: 3.09 mm wide (user, 2026-12-31), 8.4 mm free between the slots. The ribbon bends out almost 90 degrees right at the plug, so the slot isn't in its way.
+2. **Header: a drawing the user found fits** (2026-12-31): legs 5.5 mm from tip to tip, pads 6.3 mm outside, 0.74 mm wide, 1.27 mm apart, all as on the riser; about 1.6 mm of each leg lies on its pad. Pins 4.2 mm, plastic 3.4 mm wide.
+   Still lay a real one on a 1:1 print. The pads are 0.35 mm shorter on the inside than usual, so **the inner ends of the legs lie over vias, some of another signal** (6 on `riser_a`, 10 on the other), covered by solder mask only: see "Soldering".
    The header must be the upright kind without a plastic wall.
 
 ## Ordering
@@ -37,6 +38,7 @@ The inner layers are In1, In2 (and In3, In4), from front to back. Tell the maker
 JP1 on the cable board is closed as made. Leave it: it feeds the DIO's input side with 5 V.
 
 ## Soldering
+- **Before the header: a strip of polyimide (Kapton) tape, 2 mm wide, along the middle between its two rows of pads.** It keeps the legs off the vias there. Little solder, and only on the outer half of the legs.
 - **Riser: resistors first, then the headers.** All parts are on the front. The resistors stand as close as 1.27 mm from each other; there is no room for
   0805. They are all the same, and it doesn't matter which way round they are.
 - **Keep solder off the gold contacts.** Cover them with heat-proof tape.
