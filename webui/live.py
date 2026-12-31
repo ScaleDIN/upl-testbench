@@ -14,7 +14,7 @@ round: meters, spectrum, waveform, frequency response or level sweep. The page a
   POST /api/live/scpi            {cmd}
   POST /api/live/save            {label}: the data on the screen as a normal results folder
 
-Safety: the generator is muted right after connecting and stays so until it is switched on here; its level is held below
+Safety: the outputs are off during the reset, and the generator is muted before they come on, and stays so until it is switched on here; its level is held below
 `gmax`; the outputs are off while the kind of signal changes, because the firmware then goes to 1 V by itself; the waveform
 is only triggered when there is a signal, since the UPL would otherwise wait for ever and stop answering.
 """
@@ -404,9 +404,11 @@ class Engine:
             if not self.saved:
                 self.say("The UPL's own setup could not be saved, so it won't come back when you disconnect", "warn")
         self.doing("Setting up")
+        self.rig.setc("OUTP OFF", slow=True)           # the OUTPUT OFF key: *RST sets 0.5 V, but leaves this off
         w("*RST")
-        w("SOUR:VOLT 1e-20 V")                         # *RST leaves 0.5 V on the outputs
+        w("SOUR:VOLT 1e-20 V")
         q("*OPC?")
+        self.rig.setc("OUTP ON", slow=True)
         self.sent = {}
         self.rig.setc("FORM ASC")
         try:

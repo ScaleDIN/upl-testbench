@@ -17,7 +17,7 @@ NA = "9.93000001414e+37"
 FFT_SIZE = {"S512": 512, "S1K": 1024, "S2K": 2048, "S4K": 4096, "S8K": 8192}
 
 # every setting it accepts; the value is only stored
-SETTINGS = set("""CONF:DAI INST INST2 OUTP:TYPE OUTP:IMP OUTP:SEL OUTP:SAMP:MODE OUTP:AUD OUTP:DIG:CSIM SOUR:DIG:FEED
+SETTINGS = set("""CONF:DAI INST INST2 OUTP OUTP:TYPE OUTP:IMP OUTP:SEL OUTP:SAMP:MODE OUTP:AUD OUTP:DIG:CSIM SOUR:DIG:FEED
 SOUR2:FUNC SOUR:FUNC SOUR:LOWD SOUR:FREQ SOUR:FREQ2 SOUR:FREQ:MEAN SOUR:FREQ:DIFF SOUR:FREQ:MODE SOUR:FREQ:STAR
 SOUR:FREQ:STOP SOUR:SWE:MODE SOUR:SWE:FREQ:SPAC SOUR:SWE:FREQ:POIN SOUR:VOLT SOUR:VOLT:TOT SOUR:VOLT:RAT SOUR:RAND:DOM
 INP:TYPE INP:SEL INP:LOW INP:IMP INP:COUP SENS:VOLT:RANG SENS:VOLT:RANG:AUTO SENS:FUNC SENS2:FUNC SENS3:FUNC SENS:FILT
@@ -37,6 +37,7 @@ class SimUPL:
         self.sent = []
         self.rng = np.random.default_rng(7)
         self.timeout = 10.0
+        self.out = "ON"                                          # the OUTPUT OFF key; *RST leaves it alone
         self._reset()
 
     def _reset(self):
@@ -132,13 +133,15 @@ class SimUPL:
                 return
             self.filt = {"SENS:FILT1:AWE": "A", "SENS:FILT1:CARM": "CARM", "SENS:FILT1:UFIL1": "LP"}.get(head) if arg == "ON" else None
             return
+        if head == "OUTP":
+            self.out = val
         self.s[head] = val
         self._cache = {}
 
     # ------------------------------------------------------------ the signal
     def _level(self):
         s = self.s
-        if s["OUTP:SEL"] == "OFF":
+        if s["OUTP:SEL"] == "OFF" or self.out == "OFF":
             return 0.0
         v = s["SOUR:VOLT" if s["SOUR:FUNC"] == "SIN" else "SOUR:VOLT:TOT"]
         return v * 2.0 if s["INST"] == "D48" else v              # the made-up DAC: 2 V at full scale

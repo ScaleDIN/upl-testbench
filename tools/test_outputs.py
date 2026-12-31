@@ -28,12 +28,16 @@ VIN = 0.005
 
 
 def too_loud(commands, limit):
-    """[(command, volts)] where the outputs give more than limit. Starts at the first level that is set."""
-    on, kind, tones, level, out = True, "SIN", 1, {}, []
+    """[(command, volts)] where the outputs give more than limit. From the reset on."""
+    key, on, kind, tones, level, out = True, True, "SIN", 1, {}, []
     for c in commands:
-        if not level and not c.startswith("SOUR:VOLT "):
+        if c == "*RST":
+            on, kind, level = True, "SIN", dict(START)
+        elif c in ("OUTP ON", "OUTP OFF"):           # the OUTPUT OFF key, which *RST doesn't touch
+            key = c == "OUTP ON"
+        elif not level:
             continue
-        if m := re.match(r"OUTP:SEL (\w+)", c):
+        elif m := re.match(r"OUTP:SEL (\w+)", c):
             on = m[1] != "OFF"
         elif m := re.match(r"SOUR:FUNC (\w+)", c):
             kind = m[1]
@@ -43,7 +47,7 @@ def too_loud(commands, limit):
             tones = int(m[1])
         elif m := re.match(r"SOUR:VOLT(1|:TOT)? ([-\d.e+]+) V", c):
             level[kind] = float(m[2]) * (tones if m[1] == "1" else 1)
-        if on and level[kind] > limit * 1.001:
+        if level and on and key and level[kind] > limit * 1.001:
             out.append((c, level[kind]))
     return out
 
@@ -69,8 +73,8 @@ def main():
         bad += not ok
         print("%-4s %-10s %s %s" % ("ok" if ok else "FAIL", test, ", ".join(sorted(kinds)), loud[:3] or err[-300:]))
     code, sent, err = run(BROKEN, "imd")        # a crash with two tones on: the UPL then refuses SOUR:VOLT
-    end = [c for c in sent if c != "*OPC?"][-6:]
-    ok = code != 0 and "made-up fault" in err and end[:4] == ["OUTP:SEL OFF", "SOUR:FUNC SIN", "SOUR:VOLT 1e-20 V", "OUTP:SEL CH2Is1"]
+    end = [c for c in sent if c != "*OPC?"][-7:]
+    ok = code != 0 and "made-up fault" in err and end[:5] == ["OUTP:SEL OFF", "SOUR:FUNC SIN", "SOUR:VOLT 1e-20 V", "OUTP:SEL CH2Is1", "OUTP ON"]
     bad += not ok
     print("%-4s %-10s %s" % ("ok" if ok else "FAIL", "crash", "muted" if ok else (code, end, err[-300:])))
     return 1 if bad else 0

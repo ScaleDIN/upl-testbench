@@ -50,7 +50,8 @@ result, change something, watch again. Choose **Simulator** to try it without a 
 `results/live/`. Keys: F4 generator, F5 run/stop, F7 single, F8 store, Esc all off.
 
 Good to know:
-- **Connecting resets the UPL, which puts 0.5 V on the generator outputs for a moment.** Connect delicate things afterwards. Its setup is saved
+- Connecting resets the UPL, which sets its generator to 0.5 V. The outputs are switched off meanwhile (`OUTP OFF`), but **that hasn't been measured on a
+  real UPL yet**, so connect delicate things afterwards. Its setup is saved
   first and put back on **Disconnect**.
 - The generator stays off until you switch it on, and never goes above **Highest level**.
 - The UPL belongs to one page at a time: while Live control is connected, tests and **Probe** are refused.

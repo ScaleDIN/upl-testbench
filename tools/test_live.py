@@ -65,7 +65,7 @@ class Bench:
 
     def sim_outputs(self):
         """Replay what was sent: [(outputs on, level, function)] after every command."""
-        on, level, fn, out = True, {"SIN": 0.5}, "SIN", []
+        key, on, level, fn, out = True, True, {"SIN": 0.5}, "SIN", []
         for cmd in self.e.u.sent if self.e.u else self.sent:
             if cmd == "*RST":
                 on, level, fn = True, {"SIN": 0.5}, "SIN"
@@ -81,7 +81,9 @@ class Bench:
             m = re.match(r"OUTP:SEL (\w+)", cmd)
             if m:
                 on = m.group(1) != "OFF"
-            out.append((cmd, on, level[fn], fn))
+            if cmd in ("OUTP ON", "OUTP OFF"):          # the OUTPUT OFF key, which *RST doesn't touch
+                key = cmd == "OUTP ON"
+            out.append((cmd, on and key, level[fn], fn))
         return out
 
 
@@ -200,9 +202,9 @@ def simulated():
     check("closing mutes and puts the setup back", b.e.state == "off" and "SOUR:VOLT 1e-20 V" in end and any("MMEM:LOAD" in c for c in end)
           and end.index("SOUR:VOLT 1e-20 V") < end.index("OUTP:SEL CH2Is1"), end)
     b.sent = u.sent
-    start = u.sent.index("SOUR:VOLT 1e-20 V")   # the first thing after *RST
+    start = u.sent.index("OUTP OFF")            # before *RST, which sets 0.5 V
     loud = [c for c, on, level, fn in b.sim_outputs()[start:] if on and level > 0.1001]
-    check("never louder than set", u.sent[start - 1] == "*RST" and not loud, loud[:3])
+    check("never louder than set", start < u.sent.index("*RST") and not loud, loud[:3])
 
     busy = live.Engine(busy=lambda: True)
     check("no connection while a test runs", busy.handle("connect", {"port": "COM1"})[0] == 409)

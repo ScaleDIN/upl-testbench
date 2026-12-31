@@ -20,7 +20,7 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
 Still to try:
 0. **Live control** (`/live`, `live.py`, new 2026-12-29) **has not been on the real UPL yet.** Tested with its simulator, and against the firmware
    emulator, which accepted every analog command (the digital generator and B1 aren't imitated there). Start with the generator off, `Input` = its own generator, then look at: channel 2's spectrum (`TRAC2`
-   with FFT is new), `OUTP:SEL OFF` around a change of signal, `SENS3:DATA2?`, the waveform on the 22 kHz analyzer, the speed per page.
+   with FFT is new), `OUTP:SEL OFF` around a change of signal, `OUTP OFF` during the reset (scope on the generator outputs), `SENS3:DATA2?`, the waveform on the 22 kHz analyzer, the speed per page.
 1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
 2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
