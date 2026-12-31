@@ -44,6 +44,9 @@ described in this log in detail — see `README.md` for what each one does and h
   **Old `dac_test thdn`/`all` runs:** after the dynamic range test of the first rate, THD+N was A‑weighted without saying so, so THD+N and SINAD at every later rate read about 1.5–2.5 dB too good where noise dominates (laptop, 48k, −1 dBFS: −92.4 → −90.8). The first rate was right, since `*RST` clears the filters (checked). Levels, THD, DR and S/N weren't affected.
 - **Analyzer channel 2 has an intermittent contact:** in the internal loop, THD+N −43…−82 dB up to 1 V, level up to 0.2 dB low; after 1.5–3 V it matched channel 1 (−106 dB at 1 V). Came back once (−80 dB) after `INP:TYPE BAL`→`GEN2`.
   Looks like a relay contact with a film on it. In `GEN2`, analyzer 1 gets generator 2 and the other way round, so it may be generator 1's path. Before trusting channel 2: loopback at 3 V, then THD+N at 0.2 V on both.
+  **Most likely K21, then K20** (sheet 5, Analog Unit; both Matsushita TQ2SA-5V-Z, R&S 1078.3262.00; channel 1's are K8, K7). While bad, channel 2 / channel 1 was 1.000 up to 80 Hz, 0.996 at 317 Hz, 0.976 at 1.26 kHz, 0.967 at 5 and
+  20 kHz, distortion worst at 1.26 kHz: a contact of megohms bridged by a capacitor, feeding a high impedance. Only K21 has one (C164+C533, C165+C532). K15, K16, K19 and the generator's relays drive the 100k divider, so they would lose level at
+  low frequencies too. The size doesn't fit well (3 % lost, 10-20 % expected). Not provoked again in 29 switchings at 0.1 V. When it is back: keep the level at 0.1-1 V and compare the 3 V and 10 V ranges; bad on both = K21, clean on 10 V = K20.
 - Multitone: `SOUR:VOLT:TOT` is the peak / √2, not rms; 17 tones at "0.1 V" are 32 mV rms, so `analog_test multitone` runs about 10 dB lower than `--vin` suggests.
 - Laptop at 70 % volume: 0.86 V, THD+N −87/−91 dB, DR 96 dB A, FR within ±0.25 dB. One DR reading was 83 dB while other programs ran on the PC; the repeat was right.
 
