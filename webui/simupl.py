@@ -45,7 +45,7 @@ class SimUPL:
                   "SOUR:FREQ": 1000.0, "INP:TYPE": "BAL", "SENS:FUNC": "RMS", "SOUR:LOWD": "OFF", "SOUR:FREQ:MODE": "FIX",
                   "DISP:TRAC:IND": 0, "CALC:TRAN:FREQ:FFT": "S8K", "CALC:TRAN:FREQ:ZOOM": 1, "CALC:TRAN:FREQ:CENT": 1000.0,
                   "SENS:WAV:DUR": 0.005, "TRIG:SLOP": "RIS"}
-        self.filt = None
+        self.filt = {}                                           # function -> its filter
         self.errors = []
         self.data = [None, None]
         self.unit = "V"
@@ -123,7 +123,6 @@ class SimUPL:
             self.errors.append('-222,"Data out of range"')
             return
         if head == "SENS:FUNC":
-            self.filt = None                                     # a new function drops the filter
             self._wait(0.15)
         if head == "SOUR:FUNC" and val != self.s["SOUR:FUNC"]:
             self.s["SOUR:VOLT:TOT"] = 1.0                        # as the 3.06 firmware does
@@ -131,7 +130,7 @@ class SimUPL:
             if self.s["SENS:FUNC"] not in ("RMS", "THDN", "FFT"):
                 self.errors.append('-200,"Execution error"')
                 return
-            self.filt = {"SENS:FILT1:AWE": "A", "SENS:FILT1:CARM": "CARM", "SENS:FILT1:UFIL1": "LP"}.get(head) if arg == "ON" else None
+            self.filt[self.s["SENS:FUNC"]] = {"SENS:FILT1:AWE": "A", "SENS:FILT1:CARM": "CARM", "SENS:FILT1:UFIL1": "LP"}.get(head) if arg == "ON" else None
             return
         if head == "OUTP":
             self.out = val
@@ -193,14 +192,18 @@ class SimUPL:
     def _band(self):
         return 110e3 if self.s["INST2"] == "A100" else 22000.0
 
+    def _filter(self):
+        """The filter in use. Each function keeps its own, as on the real UPL (2026-12-31)."""
+        return self.filt.get(self.s["SENS:FUNC"])
+
     def _weight(self, f):
-        if self.filt == "A":
+        if self._filter() == "A":
             return float(A_CURVE(np.array(max(f, 1.0))))
-        return 0.0 if self.filt == "LP" and f > 20e3 else 1.0
+        return 0.0 if self._filter() == "LP" and f > 20e3 else 1.0
 
     def _rms(self, tones, dens, skip=()):
         p = sum((a * self._weight(f)) ** 2 for f, a, _ in tones if f < self._band() and f not in skip)
-        width = {"A": 13500.0, "LP": 20e3, "CARM": 8000.0}.get(self.filt, self._band())
+        width = {"A": 13500.0, "LP": 20e3, "CARM": 8000.0}.get(self._filter(), self._band())
         return math.sqrt(p + dens ** 2 * width * (1 + self.rng.normal(0, 0.02)))
 
     def _value(self, fn, ch, f=None):

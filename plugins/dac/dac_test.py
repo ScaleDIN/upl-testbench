@@ -416,7 +416,7 @@ def t_thdn(rig, a, fs, ctx):
         # low levels don't restore it; live 2026-09-24/25 on the M51, whose 0 dBFS clips).
         for fn in ("THDN", "THD"):
             rig.func(fn)
-            if a.aes17 and fn == "THDN":         # ASR-comparable bandwidth (switching to THD drops it)
+            if a.aes17 and fn == "THDN":         # ASR-comparable bandwidth (func() takes it off again)
                 rig.lp20k(True)
             for fa, (v1, u1), (v2, u2) in rig.sweep(geomspace(20, min(20000, 0.45 * fs), 16),
                                                     a.freq_level):
@@ -460,7 +460,7 @@ def t_thdn(rig, a, fs, ctx):
     rig.src.silence()
     time.sleep(max(a.settle, 1.0))
     rig.func("RMS")
-    rig.setc("SENS:FILT1:AWE ON")                # again: the function change dropped it -- idle
+    rig.setc("SENS:FILT1:AWE ON")                # again: each function has its own -- idle
     (n1, _), (n2, _) = rig.measure("RMS")        # noise came out unweighted, S/N < DR (live)
     rig.setc("SENS:FILT OFF")
     fsv = ctx.get("fullscale", {}).get(fs, (None, None))

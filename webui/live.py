@@ -189,7 +189,7 @@ class Engine:
         self.seen = time.time()
         self.u = self.rig = None
         self.sent = {}                                 # key -> the command last sent, see generator_plan
-        self.filt = self.fed = None                    # the filter routed now; what the trace pages were set to
+        self.filt = self.fed = None                    # the filter routed now (None: not known); what the trace pages were set to
         self.axis = None
         self.thread = None
 
@@ -461,7 +461,8 @@ class Engine:
         return bad
 
     def _func(self, name):
-        """Select a measurement function, with the filter: a new function drops it."""
+        """Select a measurement function, with the filter. The UPL keeps a filter for each function (seen live
+        2026-12-31), so after a change it is always set again, also to none."""
         new = name != self.rig.func_cur
         self.rig.func(name)
         self._ok()
@@ -471,7 +472,7 @@ class Engine:
         want = self.s["afilt"]
         if new:
             self.filt = None
-        if self.filt == want or (self.filt is None and want == "none"):
+        if self.filt == want:
             return
         self.rig.setc("SENS:FILT OFF")
         for c in {"a": ("SENS:FILT1:AWE ON",), "carm": ("SENS:FILT1:CARM ON",),
@@ -603,7 +604,7 @@ class Engine:
         self.rig.func("FFT")
         self._ok()
         self.filt = None
-        cmds = ["CALC:TRAN:FREQ:FFT " + s["fsize"], "CALC:TRAN:FREQ:WIND " + s["fwin"], "CALC:TRAN:FREQ:ZOOM %d" % s["fzoom"]]
+        cmds = ["SENS:FILT OFF", "CALC:TRAN:FREQ:FFT " + s["fsize"], "CALC:TRAN:FREQ:WIND " + s["fwin"], "CALC:TRAN:FREQ:ZOOM %d" % s["fzoom"]]
         if s["fzoom"] > 1:
             cmds.append("CALC:TRAN:FREQ:CENT %g HZ" % s["fcent"])
         self._feeds(cmds)

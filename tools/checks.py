@@ -31,6 +31,7 @@ PLAIN = [
     ("plugins", ["tools/test_plugins.py"], (0,)),
     ("live control", ["tools/test_live.py"], (0,)),
     ("analog levels", ["tools/test_outputs.py"], (0,)),
+    ("filters", ["tools/test_filters.py"], (0,)),
     ("web UI forms", ["-c", CATALOGUE], (0,)),
 ]
 DRY = [

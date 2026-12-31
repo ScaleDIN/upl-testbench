@@ -107,7 +107,14 @@ def simulated():
     noisy = r["THDN"][0]
     check("A-weighting lowers THD+N", b.one(afilt="a")["r"]["THDN"][0] < noisy)
     check("a filter is routed again after THD", b.commands[-1] and sum(c == "SENS:FILT1:AWE ON" for c, _ in b.commands) >= 2)
-    b.set(afilt="none", mthd=False, mdc=False)
+    b.set(gfreq=100)
+    check("A-weighting at 100 Hz", close(b.one(mthd=False, mdc=False)["r"]["RMS"][0], 0.11, 0.01))
+    b.set(afilt="none")                         # the UPL would bring the filter back with the function
+    peak = max(b.one(mode="spectrum", fsize="S8K")["y"]["1"])
+    check("the spectrum isn't filtered", peak > 0.9, peak)
+    r = b.one(mode="meters")["r"]
+    check("a filter switched off stays off", close(r["RMS"][0], 1.0, 0.01), r["RMS"])
+    b.set(gfreq=1000)
     r = b.one(ain="loop")["r"]
     check("loopback shows the generator itself", close(r["RMS"][0], 0.5, 0.0005) and r["THDN"][0] < noisy, r)
     b.set(ain="bal")

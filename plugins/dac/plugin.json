@@ -2,7 +2,7 @@
   "key": "dac",
   "title": "DAC tests",
   "about": "Digital in, analog out: USB, S/PDIF and AES DACs.",
-  "version": "1.1",
+  "version": "1.2",
   "api": 2,
   "order": 10,
   "tests": [

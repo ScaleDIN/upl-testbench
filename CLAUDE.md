@@ -36,12 +36,23 @@ described in this log in detail — see `README.md` for what each one does and h
 - New: `webui/ai.py`, copy-and-paste prompts for a test plan (JSON, checked against argparse) and for
   explaining a run. Its pitfalls and limits text is written by hand from this file; keep it in step.
 
-**Live control page (2026‑12‑29), `/live`: not run on the real UPL yet.** `webui/live.py` (one thread owns the link), `webui/simupl.py` (simulated UPL at
+**Full test on the real UPL (2026‑12‑31, GPIB; HDO6034A on both generator outputs and S/PDIF, laptop headphone jack on the inputs):**
+- **Outputs off during `*RST` confirmed:** plain `*RST` gives 0.5 V until muted; with `reset_upl()` the 1 kHz level stays < 2.5 mV, no click above the pickup. Changes to POL, MDIS, DFD, RAND, MULT and the crash mute: never above the set level.
+- **S/PDIF decoded from the scope** at 44.1/48/88.2/96k: +2 ppm, no framing or parity errors, levels exact to 0.001 dB, 16/24 bit, L only, R only. Channel status all zero at every rate (reads as consumer, 44.1k).
+- **Each measurement function keeps its own filter.** `SENS:FILT OFF` under RMS doesn't clear THD+N's, not even over an analyzer change; the notes below saying a change of function "drops" the filter are
+  only true in that the new function has its own. Fixed the same day in `rig.py` (`Rig.func()` clears a filter that was left on; `tools/test_filters.py` checks it) and in Live control.
+  **Old `dac_test thdn`/`all` runs:** after the dynamic range test of the first rate, THD+N was A‑weighted without saying so, so THD+N and SINAD at every later rate read about 1.5–2.5 dB too good where noise dominates (laptop, 48k, −1 dBFS: −92.4 → −90.8). The first rate was right, since `*RST` clears the filters (checked). Levels, THD, DR and S/N weren't affected.
+- **Analyzer channel 2 has an intermittent contact:** in the internal loop, THD+N −43…−82 dB up to 1 V, level up to 0.2 dB low; after 1.5–3 V it matched channel 1 (−106 dB at 1 V). Came back once (−80 dB) after `INP:TYPE BAL`→`GEN2`.
+  Looks like a relay contact with a film on it. In `GEN2`, analyzer 1 gets generator 2 and the other way round, so it may be generator 1's path. Before trusting channel 2: loopback at 3 V, then THD+N at 0.2 V on both.
+- Multitone: `SOUR:VOLT:TOT` is the peak / √2, not rms; 17 tones at "0.1 V" are 32 mV rms, so `analog_test multitone` runs about 10 dB lower than `--vin` suggests.
+- Laptop at 70 % volume: 0.86 V, THD+N −87/−91 dB, DR 96 dB A, FR within ±0.25 dB. One DR reading was 83 dB while other programs ran on the PC; the repeat was right.
+
+**Live control page (2026‑12‑29), `/live`.** `webui/live.py` (one thread owns the link), `webui/simupl.py` (simulated UPL at
 SCPI level), modelled on Wim Huyghe's CMU 200 Control. Seen in the firmware emulator: `*RST` leaves the generator at 0.5 V, and **selecting MDIS, DFD or RAND sets the total level
 to 1 V whatever it was**, and **POL to 0.5 V**, so the page and, since the same day, `analog_test.py` (`AnalogSource.change()`) switch `OUTP:SEL OFF` round a change of signal. `SOUR:VOLT:TOT?` answers 0 V while the outputs are off, so the multitone is scaled after switching on. With two tones selected `SOUR:VOLT` is refused (`-200`), so a mute has to go back to `SOUR:FUNC SIN` first (`mute_on_error`).
 **The 0.5 V of `*RST` is avoided with `OUTP OFF`** (the OUTPUT OFF key, Vol.1 2.13: outputs at 0 V), which stays off through `*RST` until `OUTP ON`: `OUTP OFF`, `*RST`, mute, `OUTP ON`
 in `live.py`, and since 2026‑12‑31 in every script that resets (`upl_capture.reset_upl()`; `tools/test_outputs.py` fails on a bare `*RST`). The generator is therefore **silent after a reset**:
-`fft` needs `--volt` for the UPL's own tone, `nsweep` without `--volt` sets 0.5 V itself. Plugins that use it declare API 2. Emulator only: check with a scope on the outputs. The page steps sweeps from the PC so that Stop works;
+`fft` needs `--volt` for the UPL's own tone, `nsweep` without `--volt` sets 0.5 V itself. Plugins that use it declare API 2. Confirmed with a scope 2026‑12‑31. The page steps sweeps from the PC so that Stop works;
 the native sweep is an option. The waveform is only triggered after a level check, since a missed trigger hangs the UPL.
 
 **Same day as the fixes above: device tiles, saved setups, "Run again"** (`webui/setups.py`; tiles in `guided.py`). Setups store the

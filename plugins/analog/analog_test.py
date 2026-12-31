@@ -724,7 +724,7 @@ def t_noise(rig, a, ctx):
         rig.src.silence()
         rig.func("RMS")
         if filt:
-            rig.setc(f"SENS:FILT1:{filt} ON")     # after the function: a function change drops it
+            rig.setc(f"SENS:FILT1:{filt} ON")     # after the function: each has its own
         rig.settle(0.5)
         (n1, _), (n2, _) = rig.measure("RMS")
         if filt:

@@ -138,6 +138,9 @@ def _lr(recs, x, l, r, lab="", style=None):
 
 # ---------------------------------------------------------------- the rig
 
+FILTERABLE = ("RMS", "THDN", "FFT")          # the functions that take SENS:FILT; the others refuse it (-200)
+
+
 class Rig:
     """Thin layer over upl_capture's UPL: error-checked config writes, function
     switching, trigger-and-read, and the analyzer setup. Signals come from
@@ -147,6 +150,8 @@ class Rig:
         self.u, self.log, self.args = u, log, args
         self.src = (PCSource if source == "pc" else UPLSource)(self)
         self.func_cur = None
+        self.analyzer = None
+        self.unfiltered = set()       # (analyzer, function) known to have no filter, see func()
         self.fixed_sel = False
         self.state = None           # (fs, analyzer) currently configured
         self.rejected = []
@@ -171,6 +176,12 @@ class Rig:
             self.q("*OPC?")
         err = self.q("SYST:ERR?")
         ok = err.startswith("0") or err == ""
+        if cmd.startswith("INST2 "):
+            self.analyzer = cmd.split()[1]
+        elif cmd == "SENS:FILT OFF" and ok:
+            self.unfiltered.add((self.analyzer, self.func_cur))
+        elif cmd.startswith("SENS:FILT") and cmd.endswith(" ON"):      # on either analyzer: they may share it
+            self.unfiltered = {k for k in self.unfiltered if k[1] != self.func_cur}
         if not ok:
             self.rejected.append((cmd, err))
             if not quiet:
@@ -267,10 +278,16 @@ class Rig:
         return out
 
     def func(self, name):
+        """Select a measurement function; it starts without a filter. The UPL itself keeps a filter for each
+        function and brings it back with it, also after SENS:FILT OFF under another one or a change of
+        analyzer (live 2026-12-31): the A-weighting of the dynamic range test used to stay on for every
+        later THD+N reading. So set a filter after func(), every time."""
         if name != self.func_cur:
             self.setc(f"SENS1:FUNC '{name}'", slow=True)
             self.func_cur = name
             self.fixed_sel = False                # a new function drops the selective set-up
+            if name in FILTERABLE and (self.analyzer, name) not in self.unfiltered:
+                self.setc("SENS:FILT OFF")
 
     def read12(self):
         v1, u1 = parse(self.q("SENS:DATA?"))
@@ -426,6 +443,7 @@ class Rig:
 
     def cleanup(self):
         self.src.cleanup()
+        self.func("THDN")                            # func() takes off a filter that was left on
         self.func("RMS")                             # SENS:FILT OFF is -200 under RMSS/THD/POL
         for c in ("INP:IMP R200K", "SENS:FILT OFF"):
             self.setc(c, quiet=True)

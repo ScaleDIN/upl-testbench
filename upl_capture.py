@@ -574,8 +574,8 @@ def go_local(upl):
 @guarded          # a stop request waits until the outputs are on again and muted
 def reset_upl(upl):
     """*RST without the 0.5 V that it puts on the generator outputs. OUTP OFF is the front panel's
-    OUTPUT OFF key (outputs at 0 V, Vol.1 2.13) and stays off through *RST (seen in the firmware
-    emulator, 2026-12-29; not measured on a real UPL yet). The generator is muted before the outputs
+    OUTPUT OFF key (outputs at 0 V, Vol.1 2.13) and stays off through *RST (measured on the outputs,
+    2026-12-31). The generator is muted before the outputs
     come on again, so a script has to set the level it wants. If this breaks off, the outputs stay off.
     Returns the rejected commands as [(command, error)]."""
     rejected = []

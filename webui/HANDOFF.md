@@ -18,15 +18,18 @@ Tried live on 2026-12-24 over GPIB, nothing connected to the front panel, starte
   crosstalk now measures the tone, not the noise; the guided setup asks for balanced or RCA. Not tried: 24-bit, a balanced input.
 
 Still to try:
-0. **Live control** (`/live`, `live.py`, new 2026-12-29) **has not been on the real UPL yet.** Tested with its simulator, and against the firmware
-   emulator, which accepted every analog command (the digital generator and B1 aren't imitated there). Start with the generator off, `Input` = its own generator, then look at: channel 2's spectrum (`TRAC2`
-   with FFT is new), `OUTP:SEL OFF` around a change of signal, `OUTP OFF` during the reset (scope on the generator outputs), `SENS3:DATA2?`, the waveform on the 22 kHz analyzer, the speed per page.
+0. **Live control, what is left** (first run on the real UPL 2026-12-31, GPIB, engine only, see Done): the page itself in the browser, the digital generator, serial.
+   Small bug: with `Input` = its own generator, `INP:LOW` and `INP:IMP` are refused (`-200`) and the page shows an error; the readings are right.
 1. **Stop** with the digital generator (`dac_test --source upl`), over serial, and during a long sweep.
 2. **FFT:** watch for "NOTE the tone is at ...". Two old runs played 1000 Hz with 997 set, cause unknown.
 3. **AI prompts:** not tried with a real AI's reply yet. Needs no UPL.
 
 ## Done
-- **Every script resets with the outputs off** (2026-12-31, `upl_capture.reset_upl()`), not only Live control and the analog test. Not measured on the real UPL.
+- **Every script resets with the outputs off** (2026-12-31, `upl_capture.reset_upl()`), not only Live control and the analog test. Measured on the real outputs the same day, see `../CLAUDE.md`.
+- **Leftover filters** (2026-12-31): the UPL keeps a filter per function, so `dac_test` THD+N stayed A-weighted after the first dynamic range test.
+  Fixed in `../rig.py`, checked by `../tools/test_filters.py`.
+- **Live control on the real UPL** (2026-12-31): all analog pages, spectrum and waveform of both channels, the UPL's own sweep, the setup put back. The scope saw no more than the set level.
+  Fixed: a filter that was switched off came back after the spectrum or waveform page.
 - **Live control** (2026-12-29): meters, spectrum, waveform, response, level sweep, console, stored curves, simulator. See `README.md`.
 Up to the automatic checks: pull request 1, merged 2026-12-22. The rest: committed to `master` after it.
 - Safe Stop, live output, answer box, AI prompts, form and save fixes.
