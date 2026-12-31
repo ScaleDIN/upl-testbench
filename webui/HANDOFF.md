@@ -3,7 +3,7 @@
 Where the work stands, for picking it up in a new session. Updated as each part is finished.
 How it works: `README.md` here. Why things are the way they are: `../CLAUDE.md`.
 
-**Updated:** 2026-12-31 · `master` is the only branch; everything up to release `v1.0` is on GitHub.
+**Updated:** 2026-12-31 · `master` is the only branch; everything up to release `v1.1` is on GitHub.
 Quick start page: https://scaledin.github.io/upl-testbench/
 
 ## Next: try it on the real UPL
@@ -52,7 +52,7 @@ Up to the automatic checks: pull request 1, merged 2026-12-22. The rest: committ
   against a made-up list). Only this repository is listed.
 
 ## In progress
-Nothing. Release `v1.0` was made on 2026-12-22 and the update check finds it. The plugin list and an install (into a
+Nothing. Release `v1.1` was made on 2026-12-31 (`v1.0` on 2026-12-22). The plugin list and an install (into a
 temporary folder) were tried against the real GitHub.
 
 ## Small things
