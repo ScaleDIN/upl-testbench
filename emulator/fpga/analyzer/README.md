@@ -12,7 +12,7 @@ It only listens. Why, and where it connects: `../ANALYZER.md`. **Simulated and d
 | `analyzer.v`, `analyzer.pcf`, `analyzer.bin` | the FPGA's logic, its pins (made by `signals.py`), and the finished file for the board |
 | `analyzer.py` | the program on the Pi; reading a recording also works on a PC |
 | `build.sh`, `sim.cpp`, `test.py` | simulation: `sh build.sh`; chip file: `sh build.sh fit` |
-| `riser_a/`, `riser/`, `cable/` | **the riser with header A only (4 layers, cheaper)**, the riser with headers A and B (6 layers), the cable board: KiCad 10 project, schematic, picture, order files. Source: `design.py` in each |
+| `riser_a/`, `riser/`, `cable/` | the riser with header A only (4 layers), **the riser with headers A and B (6 layers, the one to order)**, the cable board: KiCad 10 project, schematic, picture, order files. Source: `design.py` in each |
 | `boards.sh`, `boards.py`, `route.cpp` | `sh boards.sh riser`, `sh boards.sh cable` make them from it, with routing and KiCad's checks. Changes made by hand in KiCad are overwritten |
 
 ## Using it
@@ -79,7 +79,7 @@ Words stay in the SRAM until they are freed, so a damaged transfer is simply rep
 | Parts | |
 |---|---|
 | Riser | 47 x 470 ohm 0603; 2 x pin header 2x20, 1.27 mm, SMD, upright (pads: KiCad's, inner ends 0.35 mm shorter) |
-| Cable board | pin header 2x20 1.27 mm through-hole; IDC box headers 2x10 and 2x7, 2.54 mm; 10 uF 0805 |
+| Cable board | pin header 2x20 1.27 mm, SMD, the same as on the riser; IDC box headers 2x10 and 2x7, 2.54 mm; 10 uF 0805 |
 | Cables | the 40-way Olimex one; a 20-way and a 14-way IDC cable, 2.54 mm, as short as possible (no grounds between their wires): Olimex has CABLE-IDC20-15CM and CABLE-IDC14-15CM |
 
 Checked: KiCad's rules (no errors; one track end 0.14 mm too long), board = schematic = `signals.py`, contact 1 on the same side as on bvksound's board.

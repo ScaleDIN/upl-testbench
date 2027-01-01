@@ -3073,7 +3073,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "cable:Header_2x20_P1.27mm"
+		(property "Footprint" "cable:Header_2x20_P1.27mm_SMD"
 			(at 69.85 69.85 0)
 			(hide yes)
 			(effects

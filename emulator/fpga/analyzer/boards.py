@@ -13,11 +13,11 @@ def write(p, t): open(p, "w", encoding="utf8", newline="\n").write(t)
 
 def footprints():
     d = os.path.join(DIR, BOARD + ".pretty"); os.makedirs(d, exist_ok=True)
-    if BOARD == "cable": write(os.path.join(d, "Header_2x20_P1.27mm.kicad_mod"), open(os.path.join(HERE, "..", "adapter", "upl.pretty", "Header_2x20_P1.27mm.kicad_mod"), encoding="utf8").read()); return
     m = parse(open(LIB + "/footprints/Connector_PinHeader_1.27mm.pretty/PinHeader_2x20_P1.27mm_Vertical_SMD.kicad_mod", encoding="utf8").read()); m[1] = q("Header_2x20_P1.27mm_SMD")
-    for p in get(m, "pad"):                             # KiCad's pads, but 0.35 mm shorter at the inner end: room for vias under the header
+    for p in get(m, "pad") if RISER else []:            # the riser: KiCad's pads, but 0.35 mm shorter at the inner end: room for vias under the header
         a, s = get(p, "at")[0], get(p, "size")[0]; a[1] = -2.125 if float(a[1]) < 0 else 2.125; s[1] = 2.05
     m[:] = [x for x in m if not (isinstance(x, list) and x[0] == "model")]; write(os.path.join(d, "Header_2x20_P1.27mm_SMD.kicad_mod"), dump(m) + "\n")
+    if not RISER: return
     r = open(LIB + "/footprints/Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod", encoding="utf8").read(); assert "0.73" in r; m = parse(r.replace("0.73)", "0.6)")); m[1] = q("R_0603_tight")      # 1.27 mm apart: a narrower courtyard
     m[:] = [x for x in m if not (isinstance(x, list) and x[0] == "model")]; write(os.path.join(d, "R_0603_tight.kicad_mod"), dump(m) + "\n")
     for name, front, s in (("ISA_Edge_top", "BD", 1), ("ISA_Edge_bottom", "AC", -1)):          # contacts 1.78 x 7 mm, from 0.45 mm to 7.45 mm
@@ -81,6 +81,7 @@ def pcb():
         t = pcbnew.PCB_TRACK(b); t.SetLayer(L[l]); t.SetStart(pt(x1, y1)); t.SetEnd(pt(x2, y2)); t.SetWidth(mm(w)); t.SetNet(net(n)); b.Add(t); pads.append(("lane", "0", n, (x1 + x2) / 2, (y1 + y2) / 2, w, abs(y2 - y1) + w, 1 << l, 0, 0))
     for n, x, y in Dn.VIAS: via(b, net(n), x, y); pads.append(("via", "0", n, x, y, Dn.VIA, Dn.VIA, (1 << Dn.LAYERS) - 1, 1, 1))
     for x1, y1, x2, y2 in Dn.KEEP: pads.append(("keep", "0", "-", (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1, (1 << Dn.LAYERS) - 1, 0, 0))
+    for x1, y1, x2, y2 in getattr(Dn, "NOVIA", []): pads.append(("novia", "0", "-", (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1, 0, 0, 0))      # tracks may pass, vias not
     b.Save(F(".kicad_pcb")); write(OUT + "/pads.txt", "".join(" ".join(str(round(v, 4)) if isinstance(v, float) else str(v).replace(" ", "_") for v in p) + "\n" for p in pads)); print(len(Dn.C), "parts,", len(pads), "pieces of copper")
 
 def via(b, n, x, y):
@@ -139,6 +140,7 @@ def check():
         far = [math.hypot(0, abs(Dn.P[r][0] - Dn.x_of(Dn.col(Dn.where[c["pins"][1]])))) for r, c in Dn.C.items() if r[0] == "R"]; print("      %d resistors, sideways from their contact: %.1f mm at most, %d over 5 mm" % (len(far), max(far), sum(f > 5 for f in far)))
     else:
         want(all(net["J1", str(p)] == net["J2" if DIO_PIN[c][0] == "EXT2" else "J3", str(DIO_PIN[c][1])] for p, c in CHANNEL.items()), "cable pin to DIO channel as in signals.py")
+        v = [(float(w[2]), float(w[3])) for w in (l.split() for l in open(OUT + "/tracks.txt")) if w[0] == "V"]; want(not any(a < x < c and b_ < y < d_ for x, y in v for a, b_, c, d_ in Dn.NOVIA), "no via under the header")
     print("ALL RIGHT" if not bad else "%d PROBLEM(S)" % bad); sys.exit(bool(bad))
 
 

@@ -13,7 +13,8 @@ resort if the UPL's CPU board dies (after a same Kontron module, another ETX mod
 0. **Logic analyzer for the bus of the working UPL: simulated and drawn (2026-12-23), nothing built.** How: `fpga/analyzer/README.md`; building, cables, recordings: `BUILD.md`, `WIRING.md`, `RECORDING.md` there; why, and the bench plan:
    `fpga/ANALYZER.md`. Next, for the user: the cable's plug fits (3.09 mm wide, 8.4 mm between the slots) and its ribbon bends out sharply enough (room beside the riser and cable length are fine on the photos), the SMD header's drawing agrees with the pads (tape under it, `BUILD.md`), then order the
    two boards. When the parts are here: step 3 in `ANALYZER.md`. Ordered: HX8K, HX1K, iCE40-DIO, 4 ribbon cables. Still to buy: a 20-way and a 14-way 2.54 mm ribbon, a 5 V supply for the HX1K.
-   **The six-layer riser turned out expensive (2026-12-23): `analyzer/riser_a` has header A only and 4 layers; that is the one to order, after the measuring.** Not ordered yet.
+   **Order the six-layer riser, `analyzer/riser`, with green solder mask** (2027-01-01): the high price was another mask colour; in green it costs a few dollars more than `riser_a` (4 layers, header A only). Not ordered yet.
+   **The cable board takes the riser's SMD header since 2027-01-01** (one part fewer to buy); rerouted, all checks passed.
    Tools: Yosys and nextpnr are pip packages (`yowasp-yosys`, `yowasp-nextpnr-ice40`), compiler `CXX="zig c++"` (fails now and then: run it again),
    KiCad 10, `PYTHON=py`. The user's service manuals are a zip in `external/manuals`; slot and display are on PDF pages 15, 25, 26 and 39 of Service Manual Vol. 2.
    **What to buy, with links: `fpga/SHOPPING.md`** (2026-12-31). The same day the adapter got an SMD fuse, SMD electrolytics, 16 single resistors instead of the two networks, a place for the oscillator in three sizes

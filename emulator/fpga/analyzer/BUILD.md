@@ -1,7 +1,7 @@
 # Building the riser and the cable board
 
-**There are two risers; you need one.** `riser_a/` has header A only and **4 layers**, less than half the price: enough for SERPA, PERIF2, DMA, IRQ10 and the comparison
-with the emulator. `riser/` has headers A and B and 6 layers: also bus timing and display.
+**There are two risers; you need one: take `riser/`**, with headers A and B and 6 layers. It also shows bus timing and the display. `riser_a/` has header A only and 4 layers: enough for
+SERPA, PERIF2, DMA, IRQ10 and the comparison with the emulator, but only a few dollars cheaper. **Choose green solder mask:** another colour made the 6-layer one look more than twice as expensive.
 
 **Neither board has been made yet.** This guide comes from the board files. Connecting everything afterwards: `WIRING.md`.
 
@@ -21,6 +21,7 @@ with the emulator. `riser/` has headers A and B and 6 layers: also bus timing an
 | Narrowest track and gap | 0.15 mm | the same | 0.2 mm |
 | Smallest hole / its ring | 0.3 / 0.5 mm | the same | 0.3 / 0.6 mm |
 | Surface | gold: ENIG, or hard gold on the contacts | the same | any |
+| Solder mask | **green** (others can cost much more) | the same | the same |
 | Extra | **bevelled edges on both long sides** | the same | none |
 
 The inner layers are In1, In2 (and In3, In4), from front to back. Tell the maker that both long sides are edge connectors.
@@ -30,7 +31,7 @@ The inner layers are In1, In2 (and In3, In4), from front to back. Tell the maker
 |---|---|---|
 | Riser | resistor 470 ohm, 0603 | 28 (header A only) or 47 |
 | Riser | pin header 2x20, 1.27 mm, SMD, upright (J3 = header A, J4 = header B) | 1 or 2 |
-| Cable board | pin header 2x20, 1.27 mm, through-hole (J1) | 1 |
+| Cable board | pin header 2x20, 1.27 mm, SMD, upright: **the same as on the riser** (J1) | 1 |
 | Cable board | box header 2x10, 2.54 mm (J2) | 1 |
 | Cable board | box header 2x7, 2.54 mm (J3) | 1 |
 | Cable board | capacitor 10 uF, 10 V, 0805, ceramic (C1) | 1 |
@@ -42,6 +43,7 @@ JP1 on the cable board is closed as made. Leave it: it feeds the DIO's input sid
 - **Riser: resistors first, then the headers.** All parts are on the front. The resistors stand as close as 1.27 mm from each other; there is no room for
   0805. They are all the same, and it doesn't matter which way round they are.
 - **Keep solder off the gold contacts.** Cover them with heat-proof tape.
+- **Cable board: J1 first**, pin 1 at the end marked "1". No tape needed: its pads are longer and no via lies under it. SMD pads hold less than pins in holes, so hold the board when pulling the ribbon off.
 - Cable board: the notches of J2 and J3 go towards the edge with the "DIO" lettering, like the drawing on the board; pin 1 has the triangle.
 - Clean the flux off the riser, above all between the contacts and the header pins.
 

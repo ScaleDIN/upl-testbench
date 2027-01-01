@@ -8,8 +8,7 @@ Quantities are for one of each board, with spares; LCSC sells small parts in fix
 | Part | Need | Buy | Link |
 |---|---|---|---|
 | Socket 2x20, 1.27 mm, through-hole, 4.3 mm high (adapter J2-J4) | 3 | 5 | [Megastar ZX-PM1.27-2-20PU-Z](https://www.lcsc.com/product-detail/C41370657.html), or [BXCONN B127UP-ZS20P](https://www.lcsc.com/product-detail/C41366870.html). Drawings agree with the board |
-| Pin header 2x20, 1.27 mm, **SMD** (riser with one header) | 1 | 3 | [Megastar ZX-PZ1.27-2-20PWZ](https://www.lcsc.com/product-detail/C41370787.html), or [BXCONN A127US-WS20P](https://www.lcsc.com/product-detail/C41366811.html). Legs 5.5 mm: fit |
-| Pin header 2x20, 1.27 mm, **through-hole** (cable board J1) | 1 | 2 | [Boomele 1.27-2*20P](https://www.lcsc.com/product-detail/C71827.html). Drawing not seen |
+| Pin header 2x20, 1.27 mm, **SMD** (riser with two headers, and cable board J1) | 3 | 5 | [Megastar ZX-PZ1.27-2-20PWZ](https://www.lcsc.com/product-detail/C41370787.html), or [BXCONN A127US-WS20P](https://www.lcsc.com/product-detail/C41366811.html). Legs 5.5 mm: fit |
 | ISA socket, 98 pins, through-hole (J1) | 1 | 2 | The Foxconn one chosen earlier (rows 5.08 mm: fits). Otherwise [Sullins EBC49DCWN-S420](https://www.digikey.co.uk/en/products/detail/sullins-connector-solutions/EBC49DCWN-S420/927281): **check the row spacing, 5.08 mm, first** |
 | Tall Pi header 2x20, 2.54 mm, 8.4 mm body, 10.5 mm pins in a frame (J6) | 1 | 2 | The listing chosen earlier. No shop found with the same sizes; the tall ones from Adafruit and The Pi Hut are lower, so the Pi's USB sockets might touch |
 | Box header 2x5, 2.54 mm (adapter J5) | 1 | 2 | [ZHOURI DC3-2.54-10PAS](https://www.lcsc.com/product-detail/C2977596.html) |
@@ -36,7 +35,7 @@ Quantities are for one of each board, with spares; LCSC sells small parts in fix
 | 4.7 k, 0805 | 14 | 20 | [0805W8F4701T5E](https://www.lcsc.com/product-detail/C17673.html) |
 | 33 ohm, 0805 | 9 | 15 | [0805W8F330JT5E](https://www.lcsc.com/product-detail/C17634.html) |
 | 1 k, 0805 | 6 | 10 | [0805W8F1001T5E](https://www.lcsc.com/product-detail/C17513.html) |
-| 470 ohm, **0603** (riser: 28 with one header, 47 with two) | 28 | 40 | [0603WAF4700T5E](https://www.lcsc.com/product-detail/C23179.html) |
+| 470 ohm, **0603** (riser: 47 with two headers, 28 with one) | 47 | 60 | [0603WAF4700T5E](https://www.lcsc.com/product-detail/C23179.html) |
 | MMBT3904, SOT-23 (Q1, Q2) | 2 | 5 | [JSCJ MMBT3904](https://www.lcsc.com/product-detail/C20526.html) |
 | 1N4148W, SOD-123 (D1) | 1 | 5 | [JSCJ 1N4148W](https://www.lcsc.com/product-detail/C2099.html) |
 | Green LED, 0805 (D2) | 1 | 5 | [Lite-On LTST-C170KGKT](https://www.lcsc.com/product-detail/C98221.html) |
@@ -55,4 +54,4 @@ Already here: Olimex HX8K, HX1K and iCE40-DIO, the 40-way 1.27 mm ribbons, the R
 
 ## 5. Later
 - **Spacers** (4 x M3 for the Olimex board, 4 x M2.5 for the Pi, with screws): only when the sockets are here and the heights are measured, about 6.7 and 18 mm.
-- **The boards themselves:** `adapter/upl_adapter_gerbers.zip`, `analyzer/riser_a/upl_riser_a_gerbers.zip`, `analyzer/cable/upl_cable_gerbers.zip`. Order settings: `analyzer/BUILD.md`, `adapter/README.md`.
+- **The boards themselves:** `adapter/upl_adapter_gerbers.zip`, `analyzer/riser/upl_riser_gerbers.zip` (6 layers, **green solder mask**), `analyzer/cable/upl_cable_gerbers.zip`. Order settings: `analyzer/BUILD.md`, `adapter/README.md`.
